@@ -667,6 +667,7 @@
     <a href="#h2h">H2H</a>
     <a href="#around">League</a>
     <a href="#progression">Season</a>
+    {% if face_off and face_off.managers %}<a href="#faceoff">Face-Off</a>{% endif %}
     <a href="#benchmark">Jay's GF</a>
   </div>
   <div class="nav-picker" id="nav-picker" hidden>
@@ -2465,6 +2466,192 @@
   </div>
   {% endif %}
 </div>
+{% endif %}
+
+{# ==================== FACE-OFF (compare any two managers) ==================== #}
+{% if face_off and face_off.managers %}
+<div id="faceoff" class="section">
+  {{ section_bar("21", "Face-Off", "Any two managers, side by side") }}
+  <style>
+    .fo-pickers { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:12px; }
+    .fo-pickers select { padding:4px 8px; font-size:12px; border:1px solid var(--border); border-radius:3px; background:var(--card); color:var(--text); max-width:100%; }
+    .fo-vs { font-weight:700; color:var(--muted); }
+    .fo-verdict { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .fo-card { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:10px 12px; min-width:0; }
+    .fo-card .fo-big { font-size:22px; font-weight:800; color:var(--strong); }
+    .fo-card .fo-lbl { font-size:11px; color:var(--muted); }
+    .fo-card.fo-hot .fo-big { color:var(--red); }
+    .fo-squads { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .fo-squad { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:0; font-size:12px; }
+    .fo-squad h4 { font-size:12px; color:var(--strong); margin-bottom:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fo-row { display:flex; justify-content:space-between; gap:6px; padding:2px 4px; border-radius:3px; }
+    .fo-row span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fo-meta { color:var(--muted); }
+    .fo-row .fo-meta { flex:none; }
+    .fo-shared { background:var(--green-soft); font-weight:600; }
+    .fo-bench { opacity:.55; }
+    .fo-benchgap { border-top:1px dashed var(--border); margin:3px 0; }
+    .fo-chart { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px; margin-bottom:14px; }
+    .fo-chart svg { width:100%; height:auto; display:block; }
+    .fo-follow { color:var(--red); font-weight:600; }
+    .fo-table td { vertical-align:top; font-size:12px; }
+    .fo-pill { cursor:pointer; }
+    @media (max-width: 560px) { .fo-verdict, .fo-squads { gap:6px; } .fo-card .fo-big { font-size:18px; } }
+  </style>
+
+  {% if face_off.top %}
+  <h3 class="sub-title">Copycat Watch</h3>
+  <p class="stat-note">The pairs where one manager's buys most often land 1&ndash;{{ face_off.lag }} gameweeks after the other's, beyond what chance and the rest of TML would explain. Tap one to load it below.</p>
+  <div class="pill-grid" style="margin-bottom:16px;">
+    {% for r in face_off.top %}
+    <div class="pill fo-pill" data-a="{{ r.a }}" data-b="{{ r.b }}" role="button" tabindex="0">
+      <div class="pill-top">{{ r.p }}% copy chance</div>
+      <div class="pill-main">{{ r.copier }}</div>
+      <div class="pill-sub">follows {{ r.copied }} &middot; {{ r.obs|round(1) }} vs {{ r.exp }} by chance</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h3 class="sub-title">Compare</h3>
+  <div class="fo-pickers">
+    <select id="fo-a" aria-label="First manager"></select>
+    <span class="fo-vs">vs</span>
+    <select id="fo-b" aria-label="Second manager"></select>
+    <select id="fo-gw" aria-label="Gameweek"></select>
+  </div>
+  <div class="fo-verdict" id="fo-verdict"></div>
+  <div class="fo-squads" id="fo-squads"></div>
+  <div class="fo-chart" id="fo-chart"></div>
+  <h3 class="sub-title">Transfers, side by side</h3>
+  <p class="stat-note"><span class="fo-follow">Red</span> = bought 1&ndash;{{ face_off.lag }} GWs after the other manager bought the same player. Free Hit buys are left out; Wildcard buys count half.</p>
+  <div class="table-wrap"><table class="fo-table" id="fo-timeline"><thead><tr><th class="ctr" style="width:44px">GW</th><th id="fo-th-a"></th><th id="fo-th-b"></th></tr></thead><tbody></tbody></table></div>
+  <p class="stat-note" style="margin-top:8px;">How the copy chance works: count A's buys of a player B had bought 1&ndash;{{ face_off.lag }} gameweeks earlier, and compare that with how many you'd expect anyway, from how much the rest of TML (and the whole game) was buying that player and how often B transfers. A move the whole league made together counts for almost nothing; a pick only B had made counts for a lot. It assumes 1 pair in 10 copies, and that a copier takes 1 in 5 of their buys from the other. A shared source, like the same YouTuber, looks exactly like copying.</p>
+</div>
+<script id="faceoff-data" type="application/json">{{ face_off|tojson }}</script>
+<script>
+(function () {
+  try {
+    var D = JSON.parse(document.getElementById('faceoff-data').textContent);
+    var POS = {1: 'GKP', 2: 'DEF', 3: 'MID', 4: 'FWD'};
+    var mgr = {}; D.managers.forEach(function (m) { mgr[m.id] = m; });
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function pname(id) { var p = D.players[id]; return p ? p[0] : '#' + id; }
+    function first(m) { var f = m.name.split(' ')[0]; return f.length > 2 ? f : m.name; }
+    var selA = $('fo-a'), selB = $('fo-b'), selG = $('fo-gw');
+    D.managers.forEach(function (m) {
+      [selA, selB].forEach(function (s) { var o = el('option', null, m.name + ' (' + m.team + ')'); o.value = m.id; s.appendChild(o); });
+    });
+    for (var g = D.event; g >= 1; g--) { var o = el('option', null, 'GW' + g); o.value = g; selG.appendChild(o); }
+    var start = D.top && D.top[0] ? D.top[0] : {a: D.managers[0].id, b: D.managers[1].id};
+    selA.value = start.a; selB.value = start.b; selG.value = D.event;
+
+    function pair(a, b) { return D.pairs[a + '-' + b]; }
+    function overlap(a, b) { return D.overlap[a + '-' + b] || D.overlap[b + '-' + a] || []; }
+
+    function verdict(a, b) {
+      var box = $('fo-verdict'); box.textContent = '';
+      [[a, b], [b, a]].forEach(function (ab) {
+        var p = pair(ab[0], ab[1]); var c = el('div', 'fo-card' + (p && p.p >= 50 ? ' fo-hot' : ''));
+        c.appendChild(el('div', 'fo-lbl', first(mgr[ab[0]]) + ' copying ' + first(mgr[ab[1]])));
+        c.appendChild(el('div', 'fo-big', p ? p.p + '%' : '–'));
+        if (p) {
+          c.appendChild(el('div', 'fo-lbl', p.obs + ' of ' + p.buys + ' buys followed, ' + p.exp + ' expected by chance' + (p.same ? ' · ' + p.same + ' same-week' : '')));
+          if (p.follows.length) c.appendChild(el('div', 'fo-lbl', p.follows.map(function (f) { return 'GW' + f.gw + ' ' + pname(f.el) + ' (+' + f.lag + ')'; }).join(' · ')));
+        }
+        box.appendChild(c);
+      });
+    }
+
+    function squads(a, b, g) {
+      var box = $('fo-squads'); box.textContent = '';
+      var sa = (D.squads[a] || {})[g] || [], sb = (D.squads[b] || {})[g] || [];
+      var setA = {}, setB = {}; sa.forEach(function (x) { setA[x] = 1; }); sb.forEach(function (x) { setB[x] = 1; });
+      [[a, sa, setB], [b, sb, setA]].forEach(function (t) {
+        var card = el('div', 'fo-squad'); var m = mgr[t[0]];
+        var shared = t[1].filter(function (x) { return t[2][x]; }).length;
+        card.appendChild(el('h4', null, m.name + ' · ' + shared + '/15 shared'));
+        if (!t[1].length) card.appendChild(el('div', 'fo-lbl', 'No squad this week'));
+        t[1].forEach(function (id, i) {
+          if (i === 11) card.appendChild(el('div', 'fo-benchgap'));
+          var p = D.players[id] || ['#' + id, 0, ''];
+          var row = el('div', 'fo-row' + (t[2][id] ? ' fo-shared' : '') + (i >= 11 ? ' fo-bench' : ''));
+          var cap = ((D.caps[t[0]] || {})[g] == id) ? ' (C)' : '';
+          row.appendChild(el('span', null, p[0] + cap));
+          row.appendChild(el('span', 'fo-meta', (POS[p[1]] || '') + ' ' + p[2]));
+          card.appendChild(row);
+        });
+        box.appendChild(card);
+      });
+    }
+
+    function chart(a, b) {
+      var box = $('fo-chart'); box.textContent = '';
+      var pts = overlap(a, b); if (!pts.length) return;
+      var W = 600, H = 150, L = 28, R = 10, T = 18, B = 22;
+      var maxG = D.event, minG = pts[0][0];
+      var x = function (g) { return L + (W - L - R) * (maxG === minG ? 0.5 : (g - minG) / (maxG - minG)); };
+      var y = function (v) { return T + (H - T - B) * (1 - v / 15); };
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Shared players per gameweek');
+      function add(tag, attrs, text) { var e = document.createElementNS(ns, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+      [0, 5, 10, 15].forEach(function (v) {
+        add('line', {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'currentColor', 'stroke-opacity': 0.12});
+        add('text', {x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'currentColor', 'fill-opacity': 0.6}, v);
+      });
+      add('text', {x: L, y: 11, 'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.75}, 'Players in both squads, by gameweek');
+      add('polyline', {points: pts.map(function (p) { return x(p[0]) + ',' + y(p[1]); }).join(' '), fill: 'none', stroke: 'var(--green)', 'stroke-width': 2});
+      pts.forEach(function (p) {
+        var c = add('circle', {cx: x(p[0]), cy: y(p[1]), r: 3, fill: 'var(--green)'});
+        var t = document.createElementNS(ns, 'title'); t.textContent = 'GW' + p[0] + ': ' + p[1] + ' shared'; c.appendChild(t);
+        add('text', {x: x(p[0]), y: H - 6, 'text-anchor': 'middle', 'font-size': 10, fill: 'currentColor', 'fill-opacity': 0.6}, p[0]);
+      });
+      box.style.color = 'var(--text)';
+      box.appendChild(svg);
+    }
+
+    function timeline(a, b) {
+      $('fo-th-a').textContent = first(mgr[a]); $('fo-th-b').textContent = first(mgr[b]);
+      var tb = $('fo-timeline').querySelector('tbody'); tb.textContent = '';
+      var fA = {}, fB = {};
+      (pair(a, b) || {follows: []}).follows.forEach(function (f) { fA[f.gw + ':' + f.el] = f.lag; });
+      (pair(b, a) || {follows: []}).follows.forEach(function (f) { fB[f.gw + ':' + f.el] = f.lag; });
+      var by = {};
+      [[a, 0, fA], [b, 1, fB]].forEach(function (t) {
+        (D.buys[t[0]] || []).forEach(function (r) { (by[r[0]] = by[r[0]] || [[], []])[t[1]].push([r[1], r[2], t[2][r[0] + ':' + r[1]]]); });
+      });
+      Object.keys(by).map(Number).sort(function (p, q) { return q - p; }).forEach(function (g) {
+        var tr = el('tr'); tr.appendChild(el('td', 'ctr', g));
+        by[g].forEach(function (list) {
+          var td = el('td');
+          list.forEach(function (r, i) {
+            if (i) td.appendChild(document.createTextNode(', '));
+            var s = el('span', r[2] ? 'fo-follow' : null, pname(r[0]));
+            if (r[2]) s.title = 'bought ' + r[2] + ' GW after the other manager';
+            td.appendChild(s); td.appendChild(el('span', 'fo-meta', ' (' + pname(r[1]) + ')'));
+          });
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+    }
+
+    function render() {
+      var a = +selA.value, b = +selB.value, g = +selG.value;
+      if (a === b) { b = +(D.managers.find(function (m) { return m.id !== a; }).id); selB.value = b; }
+      verdict(a, b); squads(a, b, g); chart(a, b); timeline(a, b);
+    }
+    [selA, selB, selG].forEach(function (s) { s.addEventListener('change', render); });
+    document.querySelectorAll('.fo-pill').forEach(function (p) {
+      var go = function () { selA.value = p.dataset.a; selB.value = p.dataset.b; render(); selA.scrollIntoView({behavior: 'smooth', block: 'center'}); };
+      p.addEventListener('click', go); p.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    });
+    render();
+  } catch (e) { console.warn('Face-Off error:', e); }
+})();
+</script>
 {% endif %}
 
 {# ==================== FOOTER ==================== #}

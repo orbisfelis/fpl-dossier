@@ -814,6 +814,148 @@ def _trendsetters(conn: sqlite3.Connection, event: int,
 # Data collection
 # ---------------------------------------------------------------------------
 
+FACEOFF_LAG = 3          # a "follow" = buying a player 1..3 GWs after the rival did
+FACEOFF_COPY_RATE = 0.2  # a copier is assumed to take 1 in 5 of their buys from the rival
+FACEOFF_PRIOR = 0.1      # before the evidence, 1 pair in 10 is assumed to be copying
+
+
+def _poisson_pmf(k: int, lam: float) -> float:
+    lam = max(lam, 1e-9)
+    return math.exp(k * math.log(lam) - lam - math.lgamma(k + 1))
+
+
+def _face_off(conn: sqlite3.Connection, event: int,
+              names: dict[int, tuple[str, str]]) -> dict:
+    """Data for the Face-Off section: every squad, every transfer, and a copy index
+    for every ordered pair of managers.
+
+    Copy index for "A copies B": count A's buys of a player B bought 1..FACEOFF_LAG
+    GWs earlier (observed), against how many such buys chance would give (expected).
+    Chance is the share of the REST of TML who bought that player in the same window,
+    shrunk toward the whole game's buying, scaled by how often B transfers. So a move
+    the whole league made together (the GW4 wildcard rush) is worth almost nothing,
+    and a pick only B had made a week earlier is worth a lot. Free Hit buys are
+    skipped and Wildcard buys count half. Observed vs expected goes through Poisson
+    likelihoods for "independent" and "copying" (1 in 5 of A's buys taken from B)
+    with a 1-in-10 prior, giving a probability. A shared source (the same YouTuber)
+    looks exactly like copying; the number can't tell them apart."""
+    entries = list(names)
+    if len(entries) < 2:
+        return {}
+    ph = ",".join("?" * len(entries))
+    squads: dict[int, dict[int, list[int]]] = defaultdict(dict)
+    caps: dict[int, dict[int, int]] = defaultdict(dict)
+    used: set[int] = set()
+    for r in _rows(conn.execute(f"""
+            SELECT entry_id, event, element, position, is_captain FROM manager_picks
+            WHERE event <= ? AND entry_id IN ({ph}) ORDER BY position""", (event, *entries))):
+        squads[r["entry_id"]].setdefault(r["event"], []).append(r["element"])
+        if r["is_captain"]:
+            caps[r["entry_id"]][r["event"]] = r["element"]
+        used.add(r["element"])
+    buys: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+    for r in _rows(conn.execute(f"""
+            SELECT entry_id, event, element_in, element_out FROM manager_transfers
+            WHERE event <= ? AND entry_id IN ({ph}) ORDER BY event, time""", (event, *entries))):
+        # one buy per player per week: in-and-out shuffles before a deadline repeat rows
+        if not any(ev == r["event"] and el == r["element_in"] for ev, el, _ in buys[r["entry_id"]]):
+            buys[r["entry_id"]].append((r["event"], r["element_in"], r["element_out"]))
+        used.update((r["element_in"], r["element_out"]))
+
+    # Global buying: transfers_in per player per GW, and the estimated number of teams.
+    tin: dict[tuple[int, int], float] = defaultdict(float)
+    sel: dict[int, float] = defaultdict(float)
+    for r in _rows(conn.execute("""
+            SELECT element, event, MAX(transfers_in) ti, MAX(selected) s FROM player_gameweeks
+            WHERE event <= ? GROUP BY element, event""", (event,))):
+        tin[(r["element"], r["event"])] = r["ti"] or 0
+        sel[r["event"]] += r["s"] or 0
+    teams = {ev: s / 15 for ev, s in sel.items() if s}
+
+    chip_week = {(r["entry_id"], r["event"]): r["chip"] for r in _rows(conn.execute(
+        f"SELECT entry_id, event, chip FROM manager_chips WHERE entry_id IN ({ph})", entries))}
+    # A Free Hit squad reverts, so its buys aren't moves. Wildcard buys come as a batch
+    # and lean on the same templates, so each counts half.
+    weight = {}
+    for e in entries:
+        for ev, el_in, _ in buys[e]:
+            c = chip_week.get((e, ev))
+            weight[(e, ev, el_in)] = 0.0 if c == "freehit" else 0.5 if c == "wildcard" else 1.0
+    first_buy: dict[int, dict[int, list[int]]] = {e: defaultdict(list) for e in entries}
+    for e in entries:
+        for ev, el_in, _ in buys[e]:
+            if weight[(e, ev, el_in)] > 0:
+                first_buy[e][el_in].append(ev)
+    span = max(1, event - 1)
+    tml_rate = statistics.mean(len(buys[e]) / span for e in entries) or 1.0
+
+    def bought_in_window(e: int, el: int, ev: int) -> bool:
+        return any(1 <= ev - x <= FACEOFF_LAG for x in first_buy[e].get(el, []))
+
+    def p_global(el: int, ev: int) -> float:
+        return sum(tin.get((el, ev - d), 0) / teams[ev - d]
+                   for d in range(1, FACEOFF_LAG + 1) if teams.get(ev - d))
+
+    pairs: dict[str, dict] = {}
+    for a in entries:
+        others = [e for e in entries if e != a]
+        for b in others:
+            rest = [e for e in others if e != b]
+            rate_b = (len(buys[b]) / span) / tml_rate
+            follows, expected, obs, n, same = [], 0.0, 0.0, 0.0, 0
+            for ev, el, _ in buys[a]:
+                w = weight[(a, ev, el)]
+                if not w:
+                    continue
+                # Chance B bought it in the window anyway: the share of the rest of TML
+                # who did, shrunk toward the whole game's rate, scaled by B's activity.
+                k = sum(bought_in_window(e, el, ev) for e in rest)
+                base = (k + 3 * p_global(el, ev)) / (len(rest) + 3)
+                expected += w * min(0.95, base * rate_b)
+                n += w
+                if bought_in_window(b, el, ev):
+                    obs += w
+                    lag = min(ev - x for x in first_buy[b][el] if 1 <= ev - x <= FACEOFF_LAG)
+                    follows.append({"gw": ev, "el": el, "lag": lag, "wc": w < 1})
+                if ev in first_buy[b].get(el, []):
+                    same += 1
+            l0 = _poisson_pmf(obs, expected)
+            l1 = _poisson_pmf(obs, expected + FACEOFF_COPY_RATE * n)
+            post = FACEOFF_PRIOR * l1 / (FACEOFF_PRIOR * l1 + (1 - FACEOFF_PRIOR) * l0) if n else 0.0
+            pairs[f"{a}-{b}"] = {"obs": round(obs, 1), "exp": round(expected, 1), "buys": len(buys[a]),
+                                 "same": same, "p": round(100 * post), "follows": follows}
+
+    overlap: dict[str, list] = {}
+    for i, a in enumerate(entries):
+        for b in entries[i + 1:]:
+            overlap[f"{a}-{b}"] = [
+                [g, len(set(squads[a][g]) & set(squads[b][g]))]
+                for g in sorted(set(squads[a]) & set(squads[b]))]
+
+    top = []
+    for i, a in enumerate(entries):
+        for b in entries[i + 1:]:
+            ab, ba = pairs[f"{a}-{b}"], pairs[f"{b}-{a}"]
+            lead = (a, b, ab) if ab["p"] >= ba["p"] else (b, a, ba)
+            top.append({"a": lead[0], "b": lead[1], "copier": names[lead[0]][1], "copied": names[lead[1]][1],
+                        "p": lead[2]["p"], "obs": lead[2]["obs"], "exp": lead[2]["exp"]})
+    top.sort(key=lambda r: (-r["p"], -(r["obs"] - r["exp"])))
+
+    players = {r["id"]: [r["web_name"], r["element_type"], r["short_name"]]
+               for r in _rows(conn.execute("""
+                   SELECT p.id, p.web_name, p.element_type, t.short_name
+                   FROM players p JOIN teams t ON t.id = p.team_id"""))
+               if r["id"] in used}
+    return {
+        "managers": [{"id": e, "team": names[e][0], "name": names[e][1]} for e in entries],
+        "squads": {e: squads[e] for e in entries},
+        "caps": {e: caps[e] for e in entries},
+        "buys": {e: buys[e] for e in entries},
+        "pairs": pairs, "overlap": overlap, "players": players,
+        "top": top[:5], "lag": FACEOFF_LAG, "event": event,
+    }
+
+
 def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                   season: str | None = None,
                   prev_db: Path | None = None) -> dict:
@@ -2456,6 +2598,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             doppel.append({"a": _name(a)[0], "b": _name(b)[0],
                            "overlap": round(overlap / (len(common) * 11) * 100, 1)})
     doppelgangers = sorted(doppel, key=lambda r: r["overlap"], reverse=True)[:5]
+    face_off = _face_off(conn, event, manager_names)
 
     # --- Head-to-Head Bullies: most lopsided rivalries ---
     bullies = []
@@ -3252,6 +3395,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         "captain_regret": captain_regret,
         "captain_hindsight": captain_hindsight,
         "doppelgangers": doppelgangers,
+        "face_off": face_off,
         "h2h_bullies": h2h_bullies,
         # Disrespect pack 2 + analytics
         "perfect_you": perfect_you,
