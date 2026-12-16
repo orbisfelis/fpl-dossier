@@ -2136,7 +2136,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                SUM(cp.captain_effective_points) AS total,
                AVG(cp.captain_effective_points) AS avg,
                SUM(CASE WHEN cp.captain_raw_points >= 10 THEN 1 ELSE 0 END) AS hauls,
-               SUM(CASE WHEN cp.captain_raw_points <= 2 THEN 1 ELSE 0 END) AS blanks,
+               SUM(CASE WHEN cp.captain_raw_points <= 3 THEN 1 ELSE 0 END) AS blanks,
                COUNT(*) AS picks
         FROM v_captain_points cp
         JOIN managers m ON m.entry_id = cp.entry_id
