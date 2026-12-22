@@ -956,6 +956,118 @@ def _face_off(conn: sqlite3.Connection, event: int,
     }
 
 
+FIELD_SHOWN = 6  # players listed on each side of You v The Field
+
+
+def _livefpl_eo(conn: sqlite3.Connection, event: int) -> dict[int, float]:
+    """Top 10k effective ownership for one gameweek, or {} if nobody saved it.
+
+    LiveFPL only shows the current week, so it has to be saved while the week is on
+    (my-team skill, rootfor.py): livefpl/<db name>_gw<N>.json next to the database."""
+    db_file = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    if not db_file:
+        return {}
+    f = Path(db_file).parent / "livefpl" / f"{Path(db_file).stem}_gw{event}.json"
+    if not f.exists():
+        log.warning("No top 10k ownership saved for GW%d; You v The Field will show TML only", event)
+        return {}
+    try:
+        return {int(k): float(v) for k, v in json.loads(f.read_text())["eo"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        log.warning("Unreadable LiveFPL file %s; leaving the top 10k out", f)
+        return {}
+
+
+def _you_v_field(conn: sqlite3.Connection, event: int,
+                 names: dict[int, tuple[str, str]]) -> dict:
+    """Which players won or lost each manager points against the average of the others.
+
+    For each player: the points he gave you (captaincy included) minus what he gave the
+    rest of TML on average. Add the same difference in hits and the rows sum exactly to
+    your score minus theirs, so nothing is hidden in a remainder. A player you never
+    owned shows up as a loss when the others had him."""
+    entries = list(names)
+    if len(entries) < 2:
+        return {}
+    ph = ",".join("?" * len(entries))
+    got: dict[int, dict[int, dict[int, float]]] = defaultdict(lambda: defaultdict(dict))
+    for r in _rows(conn.execute(f"""
+            SELECT entry_id, event, element, effective_points AS pts FROM v_pick_points
+            WHERE event <= ? AND entry_id IN ({ph})""", (event, *entries))):
+        got[r["event"]][r["entry_id"]][r["element"]] = r["pts"]
+    if not got.get(event):
+        return {}
+    hits = {(r["entry_id"], r["event"]): r["event_transfers_cost"] or 0 for r in _rows(conn.execute(
+        f"""SELECT entry_id, event, event_transfers_cost FROM manager_gameweeks
+            WHERE event <= ? AND entry_id IN ({ph})""", (event, *entries)))}
+    players = {r["id"]: (r["web_name"], r["short_name"]) for r in _rows(conn.execute(
+        "SELECT p.id, p.web_name, t.short_name FROM players p JOIN teams t ON t.id = p.team_id"))}
+
+    def versus(entry: int, events: list[int]) -> dict:
+        mine: dict[int, float] = defaultdict(float)
+        avg: dict[int, float] = defaultdict(float)
+        hit_gap = 0.0
+        for ev in events:
+            week = got[ev]
+            rest = [e for e in week if e != entry]
+            if entry not in week or not rest:
+                continue
+            for el, pts in week[entry].items():
+                mine[el] += pts
+            for e in rest:
+                for el, pts in week[e].items():
+                    avg[el] += pts / len(rest)
+            hit_gap += (statistics.mean(hits.get((e, ev), 0) for e in rest)
+                        - hits.get((entry, ev), 0))
+        return _field_rows(mine, avg, hit_gap, players)
+
+    pev = {r["element"]: r["pts"] for r in _rows(conn.execute(
+        "SELECT element, event_points AS pts FROM v_player_event_points WHERE event = ?", (event,)))}
+    top10k = _livefpl_eo(conn, event)
+    managers = []
+    for e in entries:
+        if e not in got[event]:
+            continue
+        m = {"id": e, "team": names[e][0], "name": names[e][1],
+             "week": versus(e, [event]), "season": versus(e, sorted(got))}
+        if top10k:
+            # LiveFPL has no hits for the top 10k, so this one is before hits on both sides.
+            m["top10k"] = _field_rows(got[event][e], {el: eo * pev.get(el, 0) for el, eo in top10k.items()},
+                                      0.0, players)
+        managers.append(m)
+    managers.sort(key=lambda m: -m["week"]["total"])
+
+    def extreme(scope: str, side: str) -> dict | None:
+        rows = [(m, m[scope][side][0]) for m in managers if m[scope][side]]
+        if not rows:
+            return None
+        m, r = max(rows, key=lambda x: abs(x[1]["d"]))
+        tied = sum(abs(x["d"]) == abs(r["d"]) for _, x in rows)
+        who = m["name"] if tied == 1 else f"{tied} managers"
+        return {"manager": who, "id": m["id"], "scope": scope, **r}
+
+    return {"managers": managers, "event": event, "top10k": bool(top10k),
+            "pills": [p for p in (
+                {"label": f"GW{event} hero", "x": extreme("week", "up")},
+                {"label": f"GW{event} nemesis", "x": extreme("week", "down")},
+                {"label": "Season hero", "x": extreme("season", "up")},
+                {"label": "Season nemesis", "x": extreme("season", "down")}) if p["x"]]}
+
+
+def _field_rows(mine: dict[int, float], avg: dict[int, float], hit_gap: float,
+                players: dict[int, tuple[str, str]]) -> dict:
+    rows = []
+    for el in set(mine) | set(avg):
+        me, them = mine.get(el, 0), avg.get(el, 0)
+        name, team = players.get(el, (f"#{el}", ""))
+        rows.append({"name": name, "team": team, "me": round(me), "avg": round(them, 1), "d": round(me - them, 1)})
+    rows.sort(key=lambda r: (-r["d"], r["name"]))
+    total = sum(mine.values()) - sum(avg.values()) + hit_gap
+    return {"total": round(total, 1), "hits": round(hit_gap, 1),
+            "up": [r for r in rows[:FIELD_SHOWN] if r["d"] >= 0.5],
+            "down": [r for r in rows[::-1][:FIELD_SHOWN] if r["d"] <= -0.5]}
+
+
 def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                   season: str | None = None,
                   prev_db: Path | None = None) -> dict:
@@ -2599,6 +2711,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                            "overlap": round(overlap / (len(common) * 11) * 100, 1)})
     doppelgangers = sorted(doppel, key=lambda r: r["overlap"], reverse=True)[:5]
     face_off = _face_off(conn, event, manager_names)
+    you_v_field = _you_v_field(conn, event, manager_names)
 
     # --- Head-to-Head Bullies: most lopsided rivalries ---
     bullies = []
@@ -3396,6 +3509,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         "captain_hindsight": captain_hindsight,
         "doppelgangers": doppelgangers,
         "face_off": face_off,
+        "you_v_field": you_v_field,
         "h2h_bullies": h2h_bullies,
         # Disrespect pack 2 + analytics
         "perfect_you": perfect_you,

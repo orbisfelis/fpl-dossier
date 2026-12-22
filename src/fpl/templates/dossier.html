@@ -668,6 +668,7 @@
     <a href="#around">League</a>
     <a href="#progression">Season</a>
     {% if face_off and face_off.managers %}<a href="#faceoff">Face-Off</a>{% endif %}
+    {% if you_v_field and you_v_field.managers %}<a href="#field">You v The Field</a>{% endif %}
     <a href="#benchmark">Jay's GF</a>
   </div>
   <div class="nav-picker" id="nav-picker" hidden>
@@ -2650,6 +2651,116 @@
     });
     render();
   } catch (e) { console.warn('Face-Off error:', e); }
+})();
+</script>
+{% endif %}
+
+{# ==================== YOU V THE FIELD (points won and lost on the league, by player) ==================== #}
+{% if you_v_field and you_v_field.managers %}
+<div id="field" class="section">
+  {{ section_bar("22", "You v The Field", "Who won and lost you points on the league") }}
+  <style>
+    .yf-pickers { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:12px; }
+    .yf-pickers select { padding:4px 8px; font-size:12px; border:1px solid var(--border); border-radius:3px; background:var(--card); color:var(--text); max-width:100%; }
+    .yf-tab { padding:4px 10px; font-size:12px; border:1px solid var(--border); border-radius:3px; background:var(--card); color:var(--text); cursor:pointer; }
+    .yf-tab[aria-pressed="true"] { border-color:var(--green); font-weight:700; }
+    .yf-total { font-size:13px; margin-bottom:10px; }
+    .yf-total b { font-size:22px; }
+    .yf-cols { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+    .yf-col { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:0; font-size:12px; }
+    .yf-col h4 { font-size:12px; color:var(--strong); margin-bottom:6px; }
+    .yf-row { padding:4px 0; border-top:1px solid var(--border); }
+    .yf-row:first-of-type { border-top:0; }
+    .yf-line { display:flex; justify-content:space-between; gap:6px; }
+    .yf-line span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+    .yf-bar { height:4px; border-radius:2px; margin:3px 0; }
+    .yf-meta { color:var(--muted); font-size:11px; }
+    .yf-pill { cursor:pointer; }
+    @media (max-width: 560px) { .yf-cols { gap:6px; } }
+  </style>
+  <p class="stat-note">For every player: the points he gave you, captaincy included, minus what he gave the other managers on average. A big minus is someone the others had and you didn't, or left on the bench. With hits added, every player together makes up the gap between your score and theirs.</p>
+  <div class="pill-grid" style="margin-bottom:16px;">
+    {% for p in you_v_field.pills %}
+    <div class="pill yf-pill" data-id="{{ p.x.id }}" data-scope="{{ p.x.scope }}" role="button" tabindex="0">
+      <div class="pill-top">{{ p.label }}</div>
+      <div class="pill-main">{{ p.x.name }} {{ "%+.1f"|format(p.x.d) }}</div>
+      <div class="pill-sub">for {{ p.x.manager }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="yf-pickers">
+    <select id="yf-m" aria-label="Manager"></select>
+    <button type="button" class="yf-tab" data-scope="week">GW{{ you_v_field.event }} v TML</button>
+    <button type="button" class="yf-tab" data-scope="season">Season v TML</button>
+    {% if you_v_field.top10k %}<button type="button" class="yf-tab" data-scope="top10k">GW{{ you_v_field.event }} v Top 10k</button>{% endif %}
+  </div>
+  <div class="yf-total" id="yf-total" aria-live="polite"></div>
+  <div class="yf-cols" id="yf-cols"></div>
+
+  <h3 class="sub-title">Hero &amp; Nemesis &mdash; GW{{ you_v_field.event }}</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th class="ctr" style="width:28px">#</th><th>Manager</th><th class="num">v TML</th>{% if you_v_field.top10k %}<th class="num">v Top 10k</th>{% endif %}<th>Won you most</th><th>Cost you most</th></tr></thead>
+    <tbody>
+      {% for m in you_v_field.managers %}
+      <tr>
+        <td class="rank-cell">{{ loop.index }}</td>
+        <td class="bold">{{ m.name }}</td>
+        <td class="num bold {{ 'pos' if m.week.total > 0 else ('neg' if m.week.total < 0 else 'muted') }}">{{ "%+.1f"|format(m.week.total) }}</td>
+        {% if you_v_field.top10k %}<td class="num {{ 'pos' if m.top10k.total > 0 else ('neg' if m.top10k.total < 0 else 'muted') }}">{{ "%+.1f"|format(m.top10k.total) }}</td>{% endif %}
+        <td>{% if m.week.up %}{{ m.week.up[0].name }} <span class="pos">{{ "%+.1f"|format(m.week.up[0].d) }}</span>{% else %}&ndash;{% endif %}</td>
+        <td>{% if m.week.down %}{{ m.week.down[0].name }} <span class="neg">{{ "%+.1f"|format(m.week.down[0].d) }}</span>{% else %}&ndash;{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="stat-note" style="margin-top:8px;"><b>v TML</b> = your score minus the average of the other managers here.{% if you_v_field.top10k %} <b>v Top 10k</b> = your score minus the average manager in the world's top 10,000. Plus on both is a properly good week; plus on the first and minus on the second means it was a weak week for TML. The top 10k figure uses LiveFPL's ownership and leaves hits out on both sides, so it's close rather than exact.{% endif %}</p>
+</div>
+<script id="field-data" type="application/json">{{ you_v_field|tojson }}</script>
+<script>
+(function () {
+  try {
+    var D = JSON.parse(document.getElementById('field-data').textContent);
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function sign(v) { return (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1); }
+    var sel = $('yf-m'), scope = 'week', tabs = document.querySelectorAll('.yf-tab');
+    D.managers.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) {
+      var o = el('option', null, m.name + ' (' + m.team + ')'); o.value = m.id; sel.appendChild(o);
+    });
+    sel.value = D.managers[0].id;
+    function render() {
+      var m = D.managers.find(function (x) { return x.id === +sel.value; }), s = m[scope];
+      tabs.forEach(function (t) { t.setAttribute('aria-pressed', t.dataset.scope === scope); });
+      var tot = $('yf-total'); tot.textContent = '';
+      tot.appendChild(el('b', s.total > 0 ? 'pos' : s.total < 0 ? 'neg' : 'muted', sign(s.total)));
+      tot.appendChild(document.createTextNode(' against the average ' + (scope === 'top10k' ? 'top 10k' : 'TML') + ' manager'
+        + (Math.abs(s.hits) >= 0.5 ? ' (' + sign(s.hits) + ' of it from hits)' : '')));
+      var box = $('yf-cols'); box.textContent = '';
+      var max = Math.max.apply(null, s.up.concat(s.down).map(function (r) { return Math.abs(r.d); }).concat([1]));
+      [['Won you points', s.up, 'pos', 'var(--green)'], ['Cost you points', s.down, 'neg', 'var(--red)']].forEach(function (c) {
+        var col = el('div', 'yf-col'); col.appendChild(el('h4', null, c[0]));
+        if (!c[1].length) col.appendChild(el('div', 'yf-meta', 'Nobody'));
+        c[1].forEach(function (r) {
+          var row = el('div', 'yf-row'), line = el('div', 'yf-line');
+          line.appendChild(el('span', null, r.name)); line.appendChild(el('span', c[2] + ' bold', sign(r.d)));
+          var bar = el('div', 'yf-bar'); bar.style.width = (100 * Math.abs(r.d) / max) + '%'; bar.style.background = c[3];
+          row.appendChild(line); row.appendChild(bar);
+          row.appendChild(el('div', 'yf-meta', r.team + ' \u00b7 you ' + r.me + ', them ' + r.avg.toFixed(1)));
+          col.appendChild(row);
+        });
+        box.appendChild(col);
+      });
+    }
+    sel.addEventListener('change', render);
+    tabs.forEach(function (t) { t.addEventListener('click', function () { scope = t.dataset.scope; render(); }); });
+    document.querySelectorAll('.yf-pill').forEach(function (p) {
+      var go = function () { sel.value = p.dataset.id; scope = p.dataset.scope; render(); sel.scrollIntoView({behavior: 'smooth', block: 'center'}); };
+      p.addEventListener('click', go); p.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    });
+    render();
+  } catch (e) { console.warn('You v The Field error:', e); }
 })();
 </script>
 {% endif %}
