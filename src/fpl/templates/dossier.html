@@ -404,6 +404,10 @@
   tbody td { padding: 6px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
   tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody td.ctr { text-align: center; }
+  /* The leaderboard has the most columns; tighter cells keep them all on a laptop screen. */
+  @media (min-width: 769px) and (max-width: 1500px) {
+    #leaderboard th, #leaderboard td { padding-left: 5px; padding-right: 5px; }
+  }
   tbody tr:nth-child(even) { background: var(--row-alt); }
   tbody tr:hover { background: rgba(0,255,135,0.05); }
   tbody tr.top3 td { background: rgba(0,255,135,0.05); font-weight: 500; }
@@ -881,6 +885,7 @@
   </ul>
 </div>
 
+{% macro odds_pct(v) %}{% if v is none %}&mdash;{% elif v < 0.5 %}&lt;1%{% elif v > 99.5 %}&gt;99%{% else %}{{ v|round|int }}%{% endif %}{% endmacro %}
 {# ==================== LEADERBOARD ==================== #}
 <div id="leaderboard" class="section">
   {{ section_bar("1", "Leaderboard", league_name) }}
@@ -893,6 +898,7 @@
         <th rowspan="2" style="width:18px"></th>
         <th rowspan="2">Team</th>
         <th rowspan="2">Manager</th>
+        {% if show_title_odds %}<th class="group-hdr" colspan="3">Title Odds&sect;</th>{% endif %}
         <th class="group-hdr" colspan="2">Rank</th>
         <th class="group-hdr" colspan="4">Points (Net)</th>
         <th class="group-hdr" colspan="4">Transfers</th>
@@ -900,6 +906,11 @@
         <th class="group-hdr" colspan="2">Squad</th>
       </tr>
       <tr>
+        {% if show_title_odds %}
+        <th class="sub-hdr num">Win</th>
+        <th class="sub-hdr num">+/&minus;</th>
+        <th class="sub-hdr num">Top 3</th>
+        {% endif %}
         <th class="sub-hdr num">Overall</th>
         <th class="sub-hdr num">+/&minus;</th>
         <th class="sub-hdr num">Total</th>
@@ -930,10 +941,18 @@
         </td>
         <td class="bold">{{ r.entry_name }}</td>
         <td>{{ r.player_name }}</td>
+        {% if show_title_odds %}
+        <td class="num bold">{{ odds_pct(r.odds_win) }}</td>
+        <td class="num">
+          {% if r.odds_change %}<span class="{{ 'pos' if r.odds_change > 0 else 'neg' }}">{{ "%+d"|format(r.odds_change) }}</span>
+          {% else %}<span class="muted">{{ "0" if r.odds_change is not none else "&mdash;"|safe }}</span>{% endif %}
+        </td>
+        <td class="num">{{ odds_pct(r.odds_top3) }}</td>
+        {% endif %}
         <td class="num">{{ r.overall_rank|fmt_rank }}</td>
         <td class="num">
           {% if r.or_change is not none %}
-            <span class="{{ 'pos' if r.or_change > 0 else ('neg' if r.or_change < 0 else 'muted') }}">{{ r.or_change|sign }}</span>
+            <span class="{{ 'pos' if r.or_change > 0 else ('neg' if r.or_change < 0 else 'muted') }}">{{ ("+" if r.or_change > 0 else "-") ~ (r.or_change|abs|fmt_rank) if r.or_change else "0" }}</span>
           {% else %}&mdash;{% endif %}
         </td>
         <td class="num bold">{{ r.total_points|commas }}</td>
@@ -958,7 +977,7 @@
     </tbody>
   </table>
   </div>
-  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total</div>
+  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, and the chance of a top-three finish. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.{% endif %}</div>
 </div>
 
 {# ==================== GW REVIEW ==================== #}

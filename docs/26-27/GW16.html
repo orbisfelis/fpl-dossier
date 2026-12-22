@@ -283,6 +283,10 @@
   tbody td { padding: 6px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
   tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody td.ctr { text-align: center; }
+  /* The leaderboard has the most columns; tighter cells keep them all on a laptop screen. */
+  @media (min-width: 769px) and (max-width: 1500px) {
+    #leaderboard th, #leaderboard td { padding-left: 5px; padding-right: 5px; }
+  }
   tbody tr:nth-child(even) { background: var(--row-alt); }
   tbody tr:hover { background: rgba(0,255,135,0.05); }
   tbody tr.top3 td { background: rgba(0,255,135,0.05); font-weight: 500; }
@@ -1375,6 +1379,7 @@
         <th rowspan="2" style="width:18px"></th>
         <th rowspan="2">Team</th>
         <th rowspan="2">Manager</th>
+        <th class="group-hdr" colspan="3">Title Odds&sect;</th>
         <th class="group-hdr" colspan="2">Rank</th>
         <th class="group-hdr" colspan="4">Points (Net)</th>
         <th class="group-hdr" colspan="4">Transfers</th>
@@ -1382,6 +1387,11 @@
         <th class="group-hdr" colspan="2">Squad</th>
       </tr>
       <tr>
+        
+        <th class="sub-hdr num">Win</th>
+        <th class="sub-hdr num">+/&minus;</th>
+        <th class="sub-hdr num">Top 3</th>
+        
         <th class="sub-hdr num">Overall</th>
         <th class="sub-hdr num">+/&minus;</th>
         <th class="sub-hdr num">Total</th>
@@ -1411,10 +1421,18 @@
         </td>
         <td class="bold">Pamparam ⭐️⭐️⭐️</td>
         <td>Milen Kindekov</td>
+        
+        <td class="num bold">28%</td>
+        <td class="num">
+          <span class="neg">-1</span>
+          
+        </td>
+        <td class="num">61%</td>
+        
         <td class="num">201k</td>
         <td class="num">
           
-            <span class="neg">-28174</span>
+            <span class="neg">-28k</span>
           
         </td>
         <td class="num bold">1,035</td>
@@ -1446,10 +1464,18 @@
         </td>
         <td class="bold">It was actually Eze</td>
         <td>Jay Curtis</td>
+        
+        <td class="num bold">20%</td>
+        <td class="num">
+          <span class="pos">+11</span>
+          
+        </td>
+        <td class="num">52%</td>
+        
         <td class="num">238k</td>
         <td class="num">
           
-            <span class="pos">+249218</span>
+            <span class="pos">+249k</span>
           
         </td>
         <td class="num bold">1,030</td>
@@ -1479,10 +1505,18 @@
         </td>
         <td class="bold">Bluehomie (YouTube)</td>
         <td>Bluehomie -YouTube-</td>
+        
+        <td class="num bold">22%</td>
+        <td class="num">
+          <span class="neg">-11</span>
+          
+        </td>
+        <td class="num">54%</td>
+        
         <td class="num">239k</td>
         <td class="num">
           
-            <span class="neg">-112828</span>
+            <span class="neg">-113k</span>
           
         </td>
         <td class="num bold">1,030</td>
@@ -1512,10 +1546,18 @@
         </td>
         <td class="bold">Anti Algo FPL</td>
         <td>Amit Putty</td>
+        
+        <td class="num bold">7%</td>
+        <td class="num">
+          <span class="neg">-1</span>
+          
+        </td>
+        <td class="num">26%</td>
+        
         <td class="num">493k</td>
         <td class="num">
           
-            <span class="neg">-50315</span>
+            <span class="neg">-50k</span>
           
         </td>
         <td class="num bold">1,008</td>
@@ -1547,10 +1589,18 @@
         </td>
         <td class="bold">Son of a Doge �</td>
         <td>M B</td>
+        
+        <td class="num bold">7%</td>
+        <td class="num">
+          <span class="pos">+4</span>
+          
+        </td>
+        <td class="num">26%</td>
+        
         <td class="num">623k</td>
         <td class="num">
           
-            <span class="pos">+329076</span>
+            <span class="pos">+329k</span>
           
         </td>
         <td class="num bold">999</td>
@@ -1579,10 +1629,17 @@
         </td>
         <td class="bold">2UCL &gt; Arsenal ☆☆</td>
         <td>Aman Sharma</td>
+        
+        <td class="num bold">7%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">27%</td>
+        
         <td class="num">786k</td>
         <td class="num">
           
-            <span class="pos">+8808</span>
+            <span class="pos">+9k</span>
           
         </td>
         <td class="num bold">990</td>
@@ -1614,10 +1671,17 @@
         </td>
         <td class="bold">Rice to meet you</td>
         <td>Darius Goodarzi</td>
+        
+        <td class="num bold">2%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">12%</td>
+        
         <td class="num">825k</td>
         <td class="num">
           
-            <span class="pos">+57489</span>
+            <span class="pos">+57k</span>
           
         </td>
         <td class="num bold">988</td>
@@ -1647,10 +1711,18 @@
         </td>
         <td class="bold">Quantum of Tzolis</td>
         <td>Akash Patel</td>
+        
+        <td class="num bold">2%</td>
+        <td class="num">
+          <span class="neg">-1</span>
+          
+        </td>
+        <td class="num">11%</td>
+        
         <td class="num">968k</td>
         <td class="num">
           
-            <span class="neg">-85243</span>
+            <span class="neg">-85k</span>
           
         </td>
         <td class="num bold">981</td>
@@ -1680,10 +1752,18 @@
         </td>
         <td class="bold">Skill McGill</td>
         <td>Kartar Gill</td>
+        
+        <td class="num bold">1%</td>
+        <td class="num">
+          <span class="neg">-2</span>
+          
+        </td>
+        <td class="num">7%</td>
+        
         <td class="num">1.0m</td>
         <td class="num">
           
-            <span class="neg">-290384</span>
+            <span class="neg">-290k</span>
           
         </td>
         <td class="num bold">978</td>
@@ -1715,10 +1795,18 @@
         </td>
         <td class="bold">Artetecture</td>
         <td>Kelvin Ampene</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="neg">-1</span>
+          
+        </td>
+        <td class="num">2%</td>
+        
         <td class="num">1.1m</td>
         <td class="num">
           
-            <span class="neg">-243296</span>
+            <span class="neg">-243k</span>
           
         </td>
         <td class="num bold">977</td>
@@ -1747,10 +1835,17 @@
         </td>
         <td class="bold">Martin&#39;s Team</td>
         <td>Martin Borizanov</td>
+        
+        <td class="num bold">1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">6%</td>
+        
         <td class="num">1.2m</td>
         <td class="num">
           
-            <span class="neg">-48290</span>
+            <span class="neg">-48k</span>
           
         </td>
         <td class="num bold">973</td>
@@ -1782,10 +1877,18 @@
         </td>
         <td class="bold">RLN ⭐️</td>
         <td>Sunny Sharma</td>
+        
+        <td class="num bold">2%</td>
+        <td class="num">
+          <span class="pos">+1</span>
+          
+        </td>
+        <td class="num">9%</td>
+        
         <td class="num">1.4m</td>
         <td class="num">
           
-            <span class="pos">+766724</span>
+            <span class="pos">+767k</span>
           
         </td>
         <td class="num bold">964</td>
@@ -1817,10 +1920,17 @@
         </td>
         <td class="bold">Calafiori Dreamin&#39;</td>
         <td>Evros Stephanou</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">2%</td>
+        
         <td class="num">1.6m</td>
         <td class="num">
           
-            <span class="pos">+443550</span>
+            <span class="pos">+444k</span>
           
         </td>
         <td class="num bold">955</td>
@@ -1850,10 +1960,17 @@
         </td>
         <td class="bold">LUCEROS</td>
         <td>Claude-Noel Tamakloe</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">1%</td>
+        
         <td class="num">1.7m</td>
         <td class="num">
           
-            <span class="pos">+988903</span>
+            <span class="pos">+989k</span>
           
         </td>
         <td class="num bold">954</td>
@@ -1885,10 +2002,17 @@
         </td>
         <td class="bold">TODHFODH FC</td>
         <td>Sahil Vora</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">1%</td>
+        
         <td class="num">2.1m</td>
         <td class="num">
           
-            <span class="pos">+83685</span>
+            <span class="pos">+84k</span>
           
         </td>
         <td class="num bold">940</td>
@@ -1920,10 +2044,17 @@
         </td>
         <td class="bold">Project X</td>
         <td>Nnaemeka Ezugwu</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">2.5m</td>
         <td class="num">
           
-            <span class="neg">-240149</span>
+            <span class="neg">-240k</span>
           
         </td>
         <td class="num bold">929</td>
@@ -1955,10 +2086,17 @@
         </td>
         <td class="bold">Papua New Quinney</td>
         <td>Adam Quinney</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">3.0m</td>
         <td class="num">
           
-            <span class="pos">+339444</span>
+            <span class="pos">+339k</span>
           
         </td>
         <td class="num bold">913</td>
@@ -1988,10 +2126,17 @@
         </td>
         <td class="bold">RV&#39;s Red Devils</td>
         <td>Rahul Vahi</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">3.1m</td>
         <td class="num">
           
-            <span class="pos">+1082281</span>
+            <span class="pos">+1.1m</span>
           
         </td>
         <td class="num bold">912</td>
@@ -2023,10 +2168,17 @@
         </td>
         <td class="bold">North London Forever</td>
         <td>ALEXIS DRITSAS</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">3.3m</td>
         <td class="num">
           
-            <span class="pos">+1123303</span>
+            <span class="pos">+1.1m</span>
           
         </td>
         <td class="num bold">907</td>
@@ -2058,10 +2210,17 @@
         </td>
         <td class="bold">Vigtorious</td>
         <td>Vignesh Ramesh</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">3.4m</td>
         <td class="num">
           
-            <span class="pos">+164187</span>
+            <span class="pos">+164k</span>
           
         </td>
         <td class="num bold">905</td>
@@ -2093,10 +2252,17 @@
         </td>
         <td class="bold">Sporting Club MarRow</td>
         <td>Kris McCarthy</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">3.8m</td>
         <td class="num">
           
-            <span class="neg">-712934</span>
+            <span class="neg">-713k</span>
           
         </td>
         <td class="num bold">892</td>
@@ -2125,10 +2291,17 @@
         </td>
         <td class="bold">Ampaloi FC</td>
         <td>Panagiotis Pyrgas</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">4.5m</td>
         <td class="num">
           
-            <span class="pos">+136350</span>
+            <span class="pos">+136k</span>
           
         </td>
         <td class="num bold">874</td>
@@ -2159,10 +2332,17 @@
         </td>
         <td class="bold">Releven Tigers FC</td>
         <td>Stephen Rudd</td>
+        
+        <td class="num bold">&lt;1%</td>
+        <td class="num">
+          <span class="muted">0</span>
+        </td>
+        <td class="num">&lt;1%</td>
+        
         <td class="num">6.3m</td>
         <td class="num">
           
-            <span class="neg">-23289</span>
+            <span class="neg">-23k</span>
           
         </td>
         <td class="num bold">825</td>
@@ -2185,7 +2365,7 @@
     </tbody>
   </table>
   </div>
-  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last 5 GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total</div>
+  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last 5 GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total<br>&sect; Chance of finishing first, the change since last week in percentage points, and the chance of a top-three finish. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.</div>
 </div>
 
 

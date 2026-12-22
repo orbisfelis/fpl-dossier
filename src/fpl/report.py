@@ -1054,6 +1054,95 @@ def _you_v_field(conn: sqlite3.Connection, event: int,
                 {"label": "Season nemesis", "x": extreme("season", "down")}) if p["x"]]}
 
 
+# Title odds: how far a manager's score swings from the league average in a week, and how
+# many gameweeks of results it takes to believe a lead half-way. Fitted on both 25/26 and
+# 26/27: they gave the best forecasts of who finishes ahead of whom.
+TITLE_ODDS_SD = 11.0
+TITLE_ODDS_SHRINK = 20
+TITLE_ODDS_FROM_GW = 6
+# How much of a manager's captaincy edge (points a week closer to their best starter than
+# the league manages) is expected to carry on. It improved the forecasts in both seasons.
+# Tested and left out: squad projections (too small to matter), points above replacement
+# (worse than total points) and chips left (helped in one season, hurt in the other).
+TITLE_ODDS_CAPTAIN = 0.25
+# Points a week for a past record ten times better than the league's (say a typical finish of
+# 100k against 1m). The strongest of the factors tested, in both seasons. A record counts in
+# full only over many seasons: it is shrunk as if everyone had three average ones on top.
+TITLE_ODDS_RECORD = 3.0
+TITLE_ODDS_RECORD_SHRINK = 3
+
+
+def _past_records(conn: sqlite3.Connection, entries: list[int]) -> dict[int, float]:
+    """How each manager's past seasons compare with the league's, in powers of ten of overall
+    rank (+1 = ten times better), shrunk towards 0 when there are few of them. Only seasons
+    before this one count; managers with no history are left out."""
+    start = conn.execute("SELECT MIN(deadline_time) AS d FROM gameweeks").fetchone()["d"]
+    if not start or not entries:
+        return {}
+    ranks: dict[int, list[float]] = defaultdict(list)
+    for r in _rows(conn.execute(f"""
+            SELECT entry_id, season_name, rank FROM manager_past_seasons
+            WHERE rank > 0 AND entry_id IN ({",".join("?" * len(entries))})""", entries)):
+        if r["season_name"][:4] < start[:4]:
+            ranks[r["entry_id"]].append(-math.log10(r["rank"]))
+    if not ranks:
+        return {}
+    typical = {e: statistics.mean(v) for e, v in ranks.items()}
+    avg = statistics.mean(typical.values())
+    return {e: (typical[e] - avg) * len(v) / (len(v) + TITLE_ODDS_RECORD_SHRINK)
+            for e, v in ranks.items()}
+
+
+def _title_odds(totals: dict[int, int], played: int, remaining: int,
+                captain_loss: dict[int, float] | None = None,
+                record: dict[int, float] | None = None) -> dict[int, dict]:
+    """Each manager's chance of winning the league and of a top-three finish.
+
+    A final total is today's total, plus the manager's usual margin over the league
+    (shrunk, because much of a margin is luck), plus part of their captaincy edge
+    (captain_loss = points a week lost to their best starter) and past seasons (record, see
+    _past_records), plus weekly noise. Those are independent
+    normals, so the chances come from an integral rather than a simulation: the same
+    table always gives the same odds, and level managers get equal ones."""
+    if len(totals) < 2 or played < 1:
+        return {}
+    ids = list(totals)
+    if remaining <= 0:
+        order = sorted(totals.values(), reverse=True)
+        level = sum(t == order[0] for t in order)
+        third = order[min(2, len(order) - 1)]
+        return {e: {"win": (1 / level if totals[e] == order[0] else 0.0),
+                    "top3": float(totals[e] >= third)} for e in ids}
+    avg = statistics.mean(totals.values())
+    grow = remaining / (played + TITLE_ODDS_SHRINK)
+    loss = {e: (captain_loss or {}).get(e) for e in ids}
+    known = [v for v in loss.values() if v is not None]
+    avg_loss = statistics.mean(known) if known else 0.0
+    mu = {e: (totals[e] - avg) * (1 + grow)
+          + (0.0 if loss[e] is None else TITLE_ODDS_CAPTAIN * (avg_loss - loss[e]) * remaining)
+          + TITLE_ODDS_RECORD * (record or {}).get(e, 0.0) * remaining
+          for e in ids}
+    sd = TITLE_ODDS_SD * math.sqrt(remaining + remaining ** 2 / (played + TITLE_ODDS_SHRINK))
+    out = {e: {"win": 0.0, "top3": 0.0} for e in ids}
+    lo, hi, steps = min(mu.values()) - 5 * sd, max(mu.values()) + 5 * sd, 400
+    dx = (hi - lo) / steps
+    for k in range(steps + 1):
+        x = lo + k * dx
+        above = {e: 0.5 * math.erfc((x - mu[e]) / sd / math.sqrt(2)) for e in ids}
+        for e in ids:
+            dens = math.exp(-0.5 * ((x - mu[e]) / sd) ** 2) / (sd * math.sqrt(2 * math.pi)) * dx
+            if dens < 1e-12:
+                continue
+            n0, n1, n2 = 1.0, 0.0, 0.0      # chance that 0, 1 or 2 others finish above x
+            for f in ids:
+                if f != e:
+                    a = above[f]
+                    n0, n1, n2 = n0 * (1 - a), n1 * (1 - a) + n0 * a, n2 * (1 - a) + n1 * a
+            out[e]["win"] += dens * n0
+            out[e]["top3"] += dens * (n0 + n1 + n2)
+    return out
+
+
 def _field_rows(mine: dict[int, float], avg: dict[int, float], hit_gap: float,
                 players: dict[int, tuple[str, str]]) -> dict:
     rows = []
@@ -2670,6 +2759,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         GROUP BY mp.entry_id, mp.event
     """, (league_id, event)))}
     regret_acc: dict[int, dict] = defaultdict(lambda: {"regret": 0, "perfect": 0, "actual": 0})
+    captain_loss: dict[int, dict[int, float]] = defaultdict(dict)
     for r in _rows(conn.execute("""
         SELECT cp.entry_id, cp.event, cp.captain_raw_points AS craw
         FROM v_captain_points cp
@@ -2680,12 +2770,37 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         cr = r["craw"] or 0
         d = regret_acc[r["entry_id"]]
         d["regret"] += max(0, mr - cr)
+        captain_loss[r["entry_id"]][r["event"]] = max(0, mr - cr)
         d["perfect"] += mr
         d["actual"] += cr
     captain_regret = sorted(
         ({"entry_name": _name(eid)[0], "player_name": _name(eid)[1],
           "regret": d["regret"], "perfect": d["perfect"], "actual": d["actual"]}
          for eid, d in regret_acc.items()), key=lambda r: r["regret"], reverse=True)
+    # --- Title odds (shown in the leaderboard), and how they moved this week ---
+    season_gws = conn.execute("SELECT MAX(id) AS m FROM gameweeks").fetchone()["m"] or event
+    show_title_odds = TITLE_ODDS_FROM_GW <= event < season_gws
+    if show_title_odds:
+        record = _past_records(conn, [r["entry_id"] for r in leaderboard])
+
+        def odds_after(ev: int) -> dict[int, dict]:
+            totals = {r["entry_id"]: r["total_points"] or 0 for r in _rows(conn.execute("""
+                SELECT mg.entry_id, mg.total_points FROM manager_gameweeks mg
+                JOIN managers m ON m.entry_id = mg.entry_id
+                WHERE m.league_id = ? AND mg.event = ?
+            """, (league_id, ev)))}
+            losses = {eid: statistics.mean(weeks) for eid, by_ev in captain_loss.items()
+                      if (weeks := [v for w, v in by_ev.items() if w <= ev])}
+            return _title_odds(totals, ev, season_gws - ev, losses, record)
+
+        now, before = odds_after(event), odds_after(event - 1)
+        for r in leaderboard:
+            o, b = now.get(r["entry_id"]), before.get(r["entry_id"])
+            r["odds_win"] = o["win"] * 100 if o else None
+            r["odds_top3"] = o["top3"] * 100 if o else None
+            # Difference of the rounded figures, so it agrees with last week's page.
+            r["odds_change"] = round(o["win"] * 100) - round(b["win"] * 100) if o and b else None
+
     captain_hindsight = [{"entry_name": r["entry_name"], "player_name": r["player_name"],
                           "value": r["regret"]} for r in captain_regret[:3]]
 
@@ -3315,6 +3430,12 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             "leader": {"team": leader["entry_name"], "manager": leader["player_name"],
                        "lead_over_second": lead_total - second_total,
                        "weeks_on_top": tr_weeks.get(leader["entry_name"], 0)},
+            "title_odds": [
+                {"team": r["entry_name"], "manager": r["player_name"],
+                 "win_pct": round(r["odds_win"]), "top3_pct": round(r["odds_top3"]),
+                 "win_pct_change": r["odds_change"]}
+                for r in sorted(leaderboard, key=lambda r: -(r["odds_win"] or 0))[:6]
+            ] if show_title_odds else None,
             "title_race_chasers": [
                 {"team": r["entry_name"], "gap": lead_total - (r["total_points"] or 0)}
                 for r in leaderboard[1:6] if (lead_total - (r["total_points"] or 0)) <= 25],
@@ -3418,6 +3539,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         "balls_of_cotton": balls_of_cotton,
         # Leaderboard
         "leaderboard": leaderboard,
+        "show_title_odds": show_title_odds,
         # GW Review
         "top_scorers": top_scorers,
         "most_captained": most_captained,
