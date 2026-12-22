@@ -898,7 +898,7 @@
         <th rowspan="2" style="width:18px"></th>
         <th rowspan="2">Team</th>
         <th rowspan="2">Manager</th>
-        {% if show_title_odds %}<th class="group-hdr" colspan="3">Title Odds&sect;</th>{% endif %}
+        {% if show_title_odds %}<th class="group-hdr" colspan="4">Title Odds&sect;</th>{% endif %}
         <th class="group-hdr" colspan="2">Rank</th>
         <th class="group-hdr" colspan="4">Points (Net)</th>
         <th class="group-hdr" colspan="4">Transfers</th>
@@ -910,6 +910,7 @@
         <th class="sub-hdr num">Win</th>
         <th class="sub-hdr num">+/&minus;</th>
         <th class="sub-hdr num">Top 3</th>
+        <th class="sub-hdr num">Pass 1st</th>
         {% endif %}
         <th class="sub-hdr num">Overall</th>
         <th class="sub-hdr num">+/&minus;</th>
@@ -948,6 +949,7 @@
           {% else %}<span class="muted">{{ "0" if r.odds_change is not none else "&mdash;"|safe }}</span>{% endif %}
         </td>
         <td class="num">{{ odds_pct(r.odds_top3) }}</td>
+        <td class="num">{{ odds_pct(r.odds_pass) }}</td>
         {% endif %}
         <td class="num">{{ r.overall_rank|fmt_rank }}</td>
         <td class="num">
@@ -977,7 +979,7 @@
     </tbody>
   </table>
   </div>
-  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, and the chance of a top-three finish. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.{% endif %}</div>
+  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, the chance of a top-three finish, and the chance of ending the season above today's leader. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.{% endif %}</div>
 </div>
 
 {# ==================== GW REVIEW ==================== #}

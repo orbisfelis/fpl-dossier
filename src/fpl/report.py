@@ -1095,8 +1095,10 @@ def _past_records(conn: sqlite3.Connection, entries: list[int]) -> dict[int, flo
 
 def _title_odds(totals: dict[int, int], played: int, remaining: int,
                 captain_loss: dict[int, float] | None = None,
-                record: dict[int, float] | None = None) -> dict[int, dict]:
-    """Each manager's chance of winning the league and of a top-three finish.
+                record: dict[int, float] | None = None,
+                leader: int | None = None) -> dict[int, dict]:
+    """Each manager's chance of winning the league, of a top-three finish, and of finishing
+    above today's leader ("pass"; None for the leader).
 
     A final total is today's total, plus the manager's usual margin over the league
     (shrunk, because much of a margin is luck), plus part of their captaincy edge
@@ -1112,7 +1114,7 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
         level = sum(t == order[0] for t in order)
         third = order[min(2, len(order) - 1)]
         return {e: {"win": (1 / level if totals[e] == order[0] else 0.0),
-                    "top3": float(totals[e] >= third)} for e in ids}
+                    "top3": float(totals[e] >= third), "pass": None} for e in ids}
     avg = statistics.mean(totals.values())
     grow = remaining / (played + TITLE_ODDS_SHRINK)
     loss = {e: (captain_loss or {}).get(e) for e in ids}
@@ -1123,7 +1125,11 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
           + TITLE_ODDS_RECORD * (record or {}).get(e, 0.0) * remaining
           for e in ids}
     sd = TITLE_ODDS_SD * math.sqrt(remaining + remaining ** 2 / (played + TITLE_ODDS_SHRINK))
-    out = {e: {"win": 0.0, "top3": 0.0} for e in ids}
+    first = leader if leader in mu else max(ids, key=lambda e: totals[e])
+    out = {e: {"win": 0.0, "top3": 0.0,
+               # two independent normals, so the gap between them has sd * sqrt(2)
+               "pass": None if e == first else 0.5 * math.erfc((mu[first] - mu[e]) / sd / 2)}
+           for e in ids}
     lo, hi, steps = min(mu.values()) - 5 * sd, max(mu.values()) + 5 * sd, 400
     dx = (hi - lo) / steps
     for k in range(steps + 1):
@@ -2791,13 +2797,16 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             """, (league_id, ev)))}
             losses = {eid: statistics.mean(weeks) for eid, by_ev in captain_loss.items()
                       if (weeks := [v for w, v in by_ev.items() if w <= ev])}
-            return _title_odds(totals, ev, season_gws - ev, losses, record)
+            # The table's own first place, so a tie at the top follows FPL's tie-break.
+            first = leaderboard[0]["entry_id"] if ev == event and leaderboard else None
+            return _title_odds(totals, ev, season_gws - ev, losses, record, first)
 
         now, before = odds_after(event), odds_after(event - 1)
         for r in leaderboard:
             o, b = now.get(r["entry_id"]), before.get(r["entry_id"])
             r["odds_win"] = o["win"] * 100 if o else None
             r["odds_top3"] = o["top3"] * 100 if o else None
+            r["odds_pass"] = o["pass"] * 100 if o and o["pass"] is not None else None
             # Difference of the rounded figures, so it agrees with last week's page.
             r["odds_change"] = round(o["win"] * 100) - round(b["win"] * 100) if o and b else None
 
@@ -3433,7 +3442,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             "title_odds": [
                 {"team": r["entry_name"], "manager": r["player_name"],
                  "win_pct": round(r["odds_win"]), "top3_pct": round(r["odds_top3"]),
-                 "win_pct_change": r["odds_change"]}
+                 "win_pct_change": r["odds_change"],
+                 "finishes_above_leader_pct": (None if r["odds_pass"] is None
+                                               else round(r["odds_pass"]))}
                 for r in sorted(leaderboard, key=lambda r: -(r["odds_win"] or 0))[:6]
             ] if show_title_odds else None,
             "title_race_chasers": [
