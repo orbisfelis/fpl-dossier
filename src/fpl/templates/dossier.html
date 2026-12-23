@@ -525,6 +525,23 @@
   .bar-seg.base { background: var(--slate); }
   .bar-seg.captain { background: #3498db; }
   .bar-seg.tx-gain { background: var(--green); }
+  .fin { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:14px; }
+  .fin-row { display:grid; grid-template-columns:minmax(84px, 170px) 1fr 44px; gap:8px; align-items:center; min-height:22px; font-size:12px; }
+  .fin-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .fin-row > b { text-align:right; font-variant-numeric:tabular-nums; }
+  .fin-track { position:relative; height:12px; background:var(--track, rgba(127,127,127,.12)); border-radius:3px; }
+  .fin-bar { position:absolute; top:0; bottom:0; background:var(--green); opacity:.55; border-radius:3px; }
+  .fin-track em { position:absolute; top:1px; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:var(--strong); }
+  .fin-head .fin-track { background:none; }
+  .fin-head i { position:absolute; transform:translateX(-50%); font-style:normal; font-size:11px; color:var(--muted); }
+  .split { padding:6px 0; } .split-top { display:flex; gap:6px; align-items:baseline; font-size:13px; margin-bottom:3px; }
+  .split-top span { color:var(--muted); font-size:12px; } .split-top b { margin-left:auto; }
+  .split-lead { font-size:14px; margin-bottom:8px; }
+  .chop-line { font-size:13px; margin-bottom:12px; padding:8px 12px; border-left:3px solid var(--green); background:var(--card); }
+  .sl-bin { display:grid; grid-template-columns:84px 1fr; gap:8px; align-items:center; font-size:12px; min-height:18px; }
+  .sl-bin span { color:var(--muted); } .sl-bin div { display:flex; flex-wrap:wrap; gap:3px; }
+  .sl-bin i { width:10px; height:10px; border-radius:2px; background:var(--muted); } .sl-bin i.now { background:var(--red); }
+  th[aria-sort]::after { content:" \25BC"; font-size:8px; } th[aria-sort="ascending"]::after { content:" \25B2"; }
   .bar-seg.tx-loss { background: #f39c12; }
   .bar-seg.hits { background: var(--red); }
   .bar-neg { position: absolute; right: 0; top: 0; height: 100%; display: flex; justify-content: flex-end; }
@@ -1004,7 +1021,7 @@
       </div>
     </div>
 
-    {{ big_card("Sheikh Mansour", "Most valuable squad", most_valuable, "value", icon=icon_pound(), value_fmt="value", accent="green") }}
+    {{ big_card("Sheikh Mansour", "Most valuable squad, on paper", most_valuable, "value", icon=icon_pound(), value_fmt="value", accent="green") }}
   </div>
 
   <div class="cards-row cards-4">
@@ -1243,7 +1260,7 @@
     </tbody>
   </table>
   </div>
-  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, the chance of a top-three finish, and the chance of ending the season above today's leader. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.{% endif %}</div>
+  <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total &nbsp;&bull;&nbsp; Points are after hits &nbsp;&bull;&nbsp; Value is on paper: selling a player only pays back half of any rise{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, the chance of a top-three finish, and the chance of ending the season above today's leader. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons. Take high top-three chances with a pinch of salt: last season, those of 80% to 95% came true about half the time (7 of 13).{% endif %}</div>
 
   <h3 class="sub-title" style="margin-top:22px;">The Title Race</h3>
   <div class="vt">
@@ -1296,12 +1313,25 @@
   </div>
   </div>
 
-  {% if drop_zone %}
+  {% if finish %}
+  <h3 class="sub-title">Where You'll Finish</h3>
+  <div class="vt">
+  {{ view_tabs([("places", "Likely places")] + ([("drop", "The Drop Zone")] if drop_zone else []), "Where you'll finish view") }}
+  <div class="vt-pane on" data-pane="places">
+    <p class="stat-note">Each bar is where that team should finish 8 times in 10. The dot is today's place. The bars use the same method as the title odds, so good past seasons count, and someone lower down can have the better bar. On last season's tables, the final place fell inside the bar 89% of the time.</p>
+    <p class="stat-note"><strong>Still in it</strong> (a 5% chance or better): {{ finish.title }} for the title, {{ finish.top3 }} for the top three, {{ finish.drop }} in the fight to stay out of the bottom three.{% if finish.none and finish.none|length <= 8 %} In none of those: {{ finish.none|join(", ") }}.{% endif %}</p>
+    <div class="fin"><div class="fin-row fin-head"><span></span><div class="fin-track">{% for k in [1, (finish.n / 4)|round|int, (finish.n / 2)|round|int, (finish.n * 3 / 4)|round|int, finish.n] %}<i style="left:{{ (100 * (k - 0.5) / finish.n)|round(2) }}%">{{ k }}</i>{% endfor %}</div><b></b></div>
+    {% for r in finish.rows %}<div class="fin-row"><span>{{ r.entry_name }}</span><div class="fin-track"><div class="fin-bar" style="left:{{ r.left }}%;width:{{ r.width }}%"></div><em style="left:{{ r.dot }}%" title="{{ r.now|ordinal }} now"></em></div><b>{{ r.lo }}{% if r.hi != r.lo %}&ndash;{{ r.hi }}{% endif %}</b></div>
+    {% endfor %}</div>
+  </div>
+  {% if drop_zone %}<div class="vt-pane" data-pane="drop">
   <h3 class="sub-title">The Drop Zone</h3>
   <p class="stat-note">Chance of finishing in the bottom three. {% if drop_zone.live > 3 %}{{ drop_zone.live }} managers could still go either way. {% endif %}The same method as the title odds, turned upside down and tested on last season's table. An estimate, and one good chip can move it. Anyone missing is under 1%.</p>
   <div class="bar-chart">
   {% for r in drop_zone.rows %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-fill red" style="width:{{ r.pct|round(1) }}%"></div></div><span class="bar-val">{{ odds_pct(r.pct) }}</span></div>
   {% endfor %}</div>
+  </div>{% endif %}
+  </div>
   {% endif %}
 </div>
 
@@ -1312,9 +1342,10 @@
     <div class="section-sub">Lowest score still standing goes out, every week</div></div>
     <div class="section-right">Gameweek {{ event }}</div></div>
   {% if chop.winner %}<p class="stat-note"><strong>{{ chop.winner }} win The Chop.</strong> Last one standing.</p>
-  {% else %}<p class="stat-note"><strong>{{ chop.standing }} still standing</strong>, {{ chop.chops_left }} chop{{ "" if chop.chops_left == 1 else "s" }} to go, one survivor after GW{{ chop.to }}. Scores are after hits. Level on points, whoever is lower in the main table goes.</p>{% endif %}
+  {% else %}<p class="stat-note"><strong>{{ chop.standing }} still standing</strong>, {{ chop.chops_left }} chop{{ "" if chop.chops_left == 1 else "s" }} to go, one survivor after GW{{ chop.to }}. Scores are after hits. Level on points, whoever is lower in the main table goes.</p>
+  {% if chop.safe %}<p class="chop-line">GW{{ chop.safe.next }} safe line: <strong>{{ chop.safe.line_text }}</strong>. Score that or better and you'd survive 9 weeks in 10.</p>{% endif %}{% endif %}
   <div class="vt">
-  {{ view_tabs([("week", "This week"), ("fallen", "The fallen")], "The Chop view") }}
+  {{ view_tabs([("week", "This week"), ("fallen", "The fallen")] + ([("safe", "The safe line")] if chop.safe else []), "The Chop view") }}
   <div class="vt-pane on" data-pane="week">
     <div class="table-wrap"><table><thead><tr><th>Team</th><th>Manager</th><th class="num">Score</th><th class="num">To spare</th></tr></thead><tbody>
     {% for r in chop.week %}<tr{% if r.out %} class="chopped"{% endif %}><td class="bold">{{ r.entry_name }}</td><td>{{ r.player_name }}</td><td class="num bold">{{ r.score }}</td><td class="num">{{ "OUT" if r.out else ("tie-break" if not r.spare else r.spare) }}</td></tr>
@@ -1325,6 +1356,16 @@
     {% for r in chop.fallen %}<tr><td class="ctr">{{ r.event }}</td><td class="bold">{{ r.entry_name }}</td><td>{{ r.player_name }}</td><td class="num bold">{{ r.score }}</td><td class="num">{{ r.short or "tie-break" }}</td></tr>
     {% endfor %}</tbody></table></div>
   </div>
+  {% if chop.safe %}<div class="vt-pane" data-pane="safe">
+    {% set sl = chop.safe %}
+    <p class="stat-note">A target to watch during the matches. It uses the world average, which FPL shows live, and our own scores after hits from {{ sl.weeks }} past gameweeks{{ " over two seasons" if sl.seasons == 2 }}, with {{ sl.alive }} of us left in. The fewer left, the higher the line.</p>
+    <div class="bar-chart">{% for r in sl.ladder %}<div class="bar-row"><span class="bar-label">{{ r.text }}</span><div class="bar-track"><div class="bar-fill {{ 'green' if r.pct >= 90 else ('slate' if r.pct >= 70 else 'red') }}" style="width:{{ r.pct }}%"></div></div><span class="bar-val">{{ r.pct }}%</span></div>
+    {% endfor %}</div>
+    <p class="stat-note">Chance of surviving GW{{ sl.next }} with a score that far from the world average, going by past weeks.</p>
+    <h3 class="sub-title">Where our lowest score lands</h3>
+    <p class="stat-note">The lowest score of all of us each week, in points from the world average. One square is one gameweek{% if sl.bins|selectattr("this")|list %}, and this week is in red{% endif %}.{% if sl.never %} Nobody who reached the world average has ever had it.{% endif %}</p>
+    <div class="sl-bins">{% for b in sl.bins|reverse %}<div class="sl-bin"><span>{{ "%+d"|format(b.to) if b.to else "0" }} to {{ "%+d"|format(b.from) if b.from else "0" }}</span><div>{% for _ in range(b.n) %}<i{% if b.this and loop.first %} class="now"{% endif %}></i>{% endfor %}</div></div>{% endfor %}</div>
+  </div>{% endif %}
   </div>
 </div>
 {% endif %}
@@ -1336,7 +1377,15 @@
   {% if weekend.slots %}
   <h3 class="sub-title">How the Weekend Unfolded</h3>
   <div class="vt">
-  {{ view_tabs([("chart", "Chart"), ("table", "Positions")], "Weekend view") }}
+  {{ view_tabs([("chart", "Chart"), ("table", "Positions")] + ([("split", "What split us")] if split else []), "Weekend view") }}
+  {% if split %}<div class="vt-pane" data-pane="split">
+    {% set x = split.rows[0] %}
+    <p class="split-lead"><strong>{{ x.name }} decided the week.</strong> The {{ x.n }} who {{ x.verb }} him averaged <strong>{{ x.with }}</strong>.{% if x.without is not none %} The other {{ x.others }} averaged <strong>{{ x.without }}</strong>.{% endif %}</p>
+    <p class="stat-note">How much of the gap between our scores each player made. It counts who had him, not only what he scored{% if split.shared %}: {{ split.shared.name }} got {{ split.shared.pts }}, but {{ split.shared.n }} of us had him, so he {{ "made " ~ split.shared.share ~ "% of it" if split.shared.share > 0 else "split nobody" }}{% endif %}. Others pull the opposite way, so the shares can add to more than 100%.</p>
+    <div class="bar-chart">{% for r in split.rows %}<div class="split"><div class="split-top"><strong>{{ r.name }}</strong> <span>{{ r.pts }} pts</span><b>{{ r.share }}%</b></div><div class="bar-track"><div class="bar-fill green" style="width:{{ r.width }}%"></div></div><div class="had-note">{{ r.n }} {{ r.verb }} him: average {{ r.with }}{% if r.without is not none %} &middot; {{ r.others }} didn't: {{ r.without }}{% endif %}</div></div>
+    {% endfor %}</div>
+    {% if split.games %}<p class="stat-note"><strong>By match:</strong> {% for g in split.games %}{{ g.name }} {{ g.share }}%{{ ", " if not loop.last else "." }}{% endfor %}</p>{% endif %}
+  </div>{% endif %}
   <div class="vt-pane on" data-pane="chart">
     <p class="stat-note">Points behind the live leader after each kick-off time (UK), final top three in colour. {% if weekend.changes %}The lead changed hands {{ "once" if weekend.changes == 1 else ("twice" if weekend.changes == 2 else weekend.changes ~ " times") }}.{% else %}The same team led throughout.{% endif %} Bonus and automatic substitutes are counted with the match they came from.</p>
     <div class="race-pick"><label for="weekend-who">Show me</label>
@@ -1466,24 +1515,22 @@
 
   {# GW Score Breakdown — stacked CSS bar chart (works without JS) #}
   <h3 class="sub-title">GW{{ event }} Score Breakdown</h3>
+  <p class="stat-note">What each score was made of: the captain's extra points, this week's signings, and everyone else. The number is after hits.</p>
   {% set max_gross = gw_breakdown|map(attribute='gross')|list|max if gw_breakdown else 1 %}
   {% set max_hits = gw_breakdown|map(attribute='hits')|list|max if gw_breakdown else 0 %}
   {% set scale = max_gross + max_hits if max_hits else max_gross %}
   <div class="bar-chart" id="gw-breakdown-bars">
     {% for r in gw_breakdown %}
-    {% set pos_tx = [r.transfer_net, 0]|max %}
-    {% set neg_tx = [r.transfer_net, 0]|min|abs %}
     <div class="bar-row">
       <span class="bar-label">{{ r.entry_name }}</span>
       <div class="bar-track">
         <div class="bar-stack" style="width:{{ (r.gross / scale * 100)|round(1) }}%">
           {% if r.base > 0 %}<div class="bar-seg base" style="flex:{{ r.base }}" title="Base: {{ r.base }}"></div>{% endif %}
           {% if r.captain_bonus > 0 %}<div class="bar-seg captain" style="flex:{{ r.captain_bonus }}" title="Captain: +{{ r.captain_bonus }}"></div>{% endif %}
-          {% if pos_tx > 0 %}<div class="bar-seg tx-gain" style="flex:{{ pos_tx }}" title="Transfers: +{{ pos_tx }}"></div>{% endif %}
+          {% if r.signings > 0 %}<div class="bar-seg tx-gain" style="flex:{{ r.signings }}" title="New signings: {{ r.signings }}"></div>{% endif %}
         </div>
-        {% if r.hits > 0 or neg_tx > 0 %}
-        <div class="bar-neg" style="width:{{ ((r.hits + neg_tx) / scale * 100)|round(1) }}%">
-          {% if neg_tx > 0 %}<div class="bar-seg tx-loss" style="flex:{{ neg_tx }}" title="Transfer loss: -{{ neg_tx }}"></div>{% endif %}
+        {% if r.hits > 0 %}
+        <div class="bar-neg" style="width:{{ (r.hits / scale * 100)|round(1) }}%">
           {% if r.hits > 0 %}<div class="bar-seg hits" style="flex:{{ r.hits }}" title="Hits: -{{ r.hits }}"></div>{% endif %}
         </div>
         {% endif %}
@@ -1492,10 +1539,9 @@
     </div>
     {% endfor %}
     <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:8px; font-size:10px; color:var(--muted);">
-      <span><span style="display:inline-block;width:10px;height:8px;background:var(--base);border-radius:1px;"></span> Base</span>
+      <span><span style="display:inline-block;width:10px;height:8px;background:var(--base);border-radius:1px;"></span> Rest of team</span>
       <span><span style="display:inline-block;width:10px;height:8px;background:#3498db;border-radius:1px;"></span> Captain</span>
-      <span><span style="display:inline-block;width:10px;height:8px;background:var(--green);border-radius:1px;"></span> Tx Gain</span>
-      <span><span style="display:inline-block;width:10px;height:8px;background:#f39c12;border-radius:1px;"></span> Tx Loss</span>
+      <span><span style="display:inline-block;width:10px;height:8px;background:var(--green);border-radius:1px;"></span> New signings</span>
       <span><span style="display:inline-block;width:10px;height:8px;background:var(--red);border-radius:1px;"></span> Hits</span>
     </div>
   </div>
@@ -1654,7 +1700,7 @@
   <div class="vt">
   {{ view_tabs([("left", "Left to play"), ("used", "Used and value")], "Chip view") }}
   <div class="vt-pane{{ ' on' if chips_left.lead }}" data-pane="left">
-    <p class="stat-note"><strong>{{ chips_left.total }} chip{{ "" if chips_left.total == 1 else "s" }}</strong> from this half of the season still to play, and {{ chips_left.weeks }} gameweek{{ "" if chips_left.weeks == 1 else "s" }} to do it (GW{{ chips_left.from }}{% if chips_left.to != chips_left.from %}&ndash;{{ chips_left.to }}{% endif %}). Unplayed chips are lost after GW{{ chips_left.to }}.{% if chips_left.flat_out %} One a week is the limit, so {{ chips_left.flat_out|join(", ") }} can&rsquo;t miss another week.{% endif %}</p>
+    <p class="stat-note"><strong>{{ chips_left.total }} chip{{ "" if chips_left.total == 1 else "s" }}</strong> from this half of the season still to play, and {{ chips_left.weeks }} gameweek{{ "" if chips_left.weeks == 1 else "s" }} to do it (GW{{ chips_left.from }}{% if chips_left.to != chips_left.from %}&ndash;{{ chips_left.to }}{% endif %}). {% if chips_left.due %}The last deadline is <strong>{{ chips_left.due }} UK</strong> (GW{{ chips_left.to }}), and anything unplayed after it is lost.{% else %}Unplayed chips are lost after GW{{ chips_left.to }}.{% endif %}{% if chips_left.flat_out %} One a week is the limit, so {{ chips_left.flat_out|join(", ") }} can&rsquo;t miss another week.{% endif %}</p>
     <div class="table-wrap"><table class="chips-left">
       <thead><tr><th>Team</th><th>Wildcard</th><th>Free Hit</th><th>Triple Captain</th><th>Bench Boost</th><th>Left</th></tr></thead>
       <tbody>{% for r in chips_left.rows %}
@@ -1666,7 +1712,7 @@
   <div class="vt-pane{{ '' if chips_left.lead else ' on' }}" data-pane="used">
   {% endif %}
   <h3 class="sub-title">Chip Usage &amp; Value</h3>
-  <p style="font-size:10px; color:var(--muted); margin-bottom:8px;">WC = 5-GW gain over old team &middot; FH = GW pts over previous team &middot; BB = bench pts &middot; TC = extra captain multiplier. Ranked by total chip value.</p>
+  <p style="font-size:10px; color:var(--muted); margin-bottom:8px;">WC = 5-GW gain over old team, less what everyone else gained the same way &middot; FH = GW pts over previous team &middot; BB = bench pts &middot; TC = extra captain multiplier. Ranked by total chip value.</p>
   <div class="table-wrap">
   <table class="wide-table">
     <thead>
@@ -1788,7 +1834,7 @@
   {# Wildcard Maestro #}
   {% if wc_maestro %}
   <h3 class="sub-title">Wildcard Maestro</h3>
-  <p style="font-size:11px; color:var(--muted); margin-bottom:10px;">Points gained by the new team vs. holding the old squad over the next 5 gameweeks. Both sides are captain-aware (the old team keeps its pre-WC captain &amp; vice for the window) and chip-neutral (Bench Boost / Triple Captain played in the window aren't credited; Free Hit weeks are skipped). Positive = the wildcard gained points.</p>
+  <p style="font-size:11px; color:var(--muted); margin-bottom:10px;">What the new team scored over five gameweeks (fewer for a recent Wildcard), against leaving the old eleven alone (its captain and vice-captain included). Chips played in that time don't count, and Free Hit weeks are skipped. An untouched eleven falls behind by itself, so <strong>Others</strong> is what managers without a Wildcard gained the same way in the same weeks, and <strong>Extra</strong> is what the Wildcard really added.</p>
   <div class="table-wrap">
   <table>
     <thead>
@@ -1798,6 +1844,8 @@
         <th class="num">Old Team (5 GWs)</th>
         <th class="num">New Team (5 GWs)</th>
         <th class="num">Gain</th>
+        <th class="num">Others</th>
+        <th class="num">Extra</th>
         <th class="num">Avg/GW</th>
       </tr>
     </thead>
@@ -1808,8 +1856,10 @@
         <td class="ctr">{{ r.wc_gw }}</td>
         <td class="num muted">{{ r.old_total }}</td>
         <td class="num">{{ r.new_total }}</td>
-        <td class="num bold {{ 'pos' if r.gain > 0 else ('neg' if r.gain < 0 else 'muted') }}">{{ "%+d"|format(r.gain) }}</td>
-        <td class="num {{ 'pos' if r.avg_gain_per_gw > 0 else ('neg' if r.avg_gain_per_gw < 0 else 'muted') }}">{{ "%+.1f"|format(r.avg_gain_per_gw) }}</td>
+        <td class="num">{{ "%+d"|format(r.gain) }}</td>
+        <td class="num muted">{{ "%+d"|format(r.others) if r.others is not none else "&ndash;"|safe }}</td>
+        <td class="num bold {{ 'pos' if r.extra > 0 else ('neg' if r.extra < 0 else 'muted') }}">{{ "%+d"|format(r.extra) }}</td>
+        <td class="num muted">{{ "%+.1f"|format(r.avg_gain_per_gw) }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -1890,16 +1940,17 @@
   <div class="two-col">
     <div>
       <h3 class="sub-title">Over-Performers &mdash; GW{{ event }}</h3>
-      <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">Players who scored more than expected (actual &minus; xPts)</p>
+      <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">Players one of us started who scored more than expected (actual &minus; xPts)</p>
       {% if scout_over %}
       <div class="table-wrap">
       <table>
-        <thead><tr><th>Player</th><th>Team</th><th class="num">Actual</th><th class="num">xPts</th><th class="num">Diff</th></tr></thead>
+        <thead><tr><th>Player</th><th>Team</th><th class="num">Teams</th><th class="num">Actual</th><th class="num">xPts</th><th class="num">Diff</th></tr></thead>
         <tbody>
           {% for r in scout_over %}
           <tr>
             <td class="bold">{{ r.web_name }}</td>
             <td>{{ r.team }}</td>
+            <td class="num muted">{{ r.ours }}</td>
             <td class="num">{{ r.event_points }}</td>
             <td class="num muted">{{ r.xpts }}</td>
             <td class="num pos bold">+{{ r.diff }}</td>
@@ -1913,16 +1964,17 @@
 
     <div>
       <h3 class="sub-title">Under-Performers &mdash; GW{{ event }}</h3>
-      <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">Players who scored less than expected (actual &minus; xPts)</p>
+      <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">Players one of us started who scored less than expected (actual &minus; xPts)</p>
       {% if scout_under %}
       <div class="table-wrap">
       <table>
-        <thead><tr><th>Player</th><th>Team</th><th class="num">Actual</th><th class="num">xPts</th><th class="num">Diff</th></tr></thead>
+        <thead><tr><th>Player</th><th>Team</th><th class="num">Teams</th><th class="num">Actual</th><th class="num">xPts</th><th class="num">Diff</th></tr></thead>
         <tbody>
           {% for r in scout_under %}
           <tr>
             <td class="bold">{{ r.web_name }}</td>
             <td>{{ r.team }}</td>
+            <td class="num muted">{{ r.ours }}</td>
             <td class="num">{{ r.event_points }}</td>
             <td class="num muted">{{ r.xpts }}</td>
             <td class="num neg bold">{{ r.diff }}</td>
@@ -1977,7 +2029,7 @@
 
   <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">
     xPts uses expected goals, assists, and clean sheet probability (Poisson model) plus actual returns for the volume-driven stuff (saves, bonus, cards and defensive-contribution points).
-    Positive diff = <span class="pos">overperforming</span>, negative = <span class="neg">underperforming</span>.
+    Nearly everyone beats this formula ({{ "%+.0f"|format((xpts_leaderboard|sum(attribute='diff')) / (xpts_leaderboard|length or 1)) }} on average), so <strong>Luck</strong> is measured from the league's average: <span class="pos">luckier</span> or <span class="neg">unluckier</span> than most of us.
   </p>
 
   <div class="luck-cards">
@@ -1986,7 +2038,7 @@
       {% for r in luckiest %}
       <div class="stat-row">
         <span class="stat-label">{{ r.entry_name }}</span>
-        <span class="stat-val pos">+{{ r.diff }}</span>
+        <span class="stat-val pos">{{ "%+.1f"|format(r.luck) }}</span>
       </div>
       {% endfor %}
     </div>
@@ -1995,7 +2047,7 @@
       {% for r in unluckiest %}
       <div class="stat-row">
         <span class="stat-label">{{ r.entry_name }}</span>
-        <span class="stat-val neg">{{ r.diff }}</span>
+        <span class="stat-val neg">{{ "%+.1f"|format(r.luck) }}</span>
       </div>
       {% endfor %}
     </div>
@@ -2014,15 +2066,15 @@
       <span class="bar-label">{{ r.entry_name }}</span>
       <div class="bar-track" style="position:relative;">
         <div class="bar-fill" style="width:{{ (r.total_xpts / max_xpts_val * 100)|int }}%; background:var(--muted); opacity:0.35; position:absolute; top:0; left:0; height:100%;"></div>
-        <div class="bar-fill {{ 'green' if r.diff >= 0 else 'red' }}" style="width:{{ (r.total_actual / max_xpts_val * 100)|int }}%; position:relative; z-index:1;"></div>
+        <div class="bar-fill {{ 'green' if r.luck >= 0 else 'red' }}" style="width:{{ (r.total_actual / max_xpts_val * 100)|int }}%; position:relative; z-index:1;"></div>
       </div>
-      <span class="bar-val {{ 'pos' if r.diff > 0 else ('neg' if r.diff < 0 else '') }}">{{ "%+.0f"|format(r.diff) }}</span>
+      <span class="bar-val {{ 'pos' if r.luck > 0 else ('neg' if r.luck < 0 else '') }}">{{ "%+d"|format(r.luck|round|int) }}</span>
     </div>
     {% endfor %}
     <div style="display:flex; gap:16px; justify-content:center; margin-top:8px; font-size:10px; color:var(--muted);">
       <span><span style="display:inline-block;width:12px;height:8px;background:var(--muted);opacity:0.35;border-radius:1px;"></span> xPts</span>
-      <span><span style="display:inline-block;width:12px;height:8px;background:var(--green);border-radius:1px;"></span> Actual (lucky)</span>
-      <span><span style="display:inline-block;width:12px;height:8px;background:var(--red);border-radius:1px;"></span> Actual (unlucky)</span>
+      <span><span style="display:inline-block;width:12px;height:8px;background:var(--green);border-radius:1px;"></span> Actual (luckier than average)</span>
+      <span><span style="display:inline-block;width:12px;height:8px;background:var(--red);border-radius:1px;"></span> Actual (unluckier)</span>
     </div>
   </div>
   {% endif %}
@@ -2045,6 +2097,7 @@
         <th class="num">xPts</th>
         <th class="num">Actual</th>
         <th class="num">Diff</th>
+        <th class="num">Luck</th>
       </tr>
     </thead>
     <tbody>
@@ -2055,7 +2108,8 @@
         <td>{{ r.player_name }}</td>
         <td class="num">{{ r.total_xpts }}</td>
         <td class="num bold">{{ r.total_actual }}</td>
-        <td class="num bold {{ 'pos' if r.diff > 0 else ('neg' if r.diff < 0 else 'muted') }}">{{ "%+.1f"|format(r.diff) }}</td>
+        <td class="num muted">{{ "%+.1f"|format(r.diff) }}</td>
+        <td class="num bold {{ 'pos' if r.luck > 0 else ('neg' if r.luck < 0 else 'muted') }}">{{ "%+.1f"|format(r.luck) }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -2068,13 +2122,13 @@
   <p class="stat-note">"Actual" here is before transfer hits, so it can be higher than the leaderboard total.</p>
 
   {% if par_table %}
-  <h3 class="sub-title" style="margin-top:18px;">Points Above Replacement</h3>
-  <p class="stat-note">"Replacement" = the league's template manager: the most-started, formation-legal XI plus the most-captained player, re-picked every week with perfect hindsight-free autopilot. It would have scored <strong>{{ template_total }}</strong>. PAR &gt; 0 means your own ideas beat just copying the league.</p>
+  <h3 class="sub-title" style="margin-top:18px;">Points v the Template</h3>
+  <p class="stat-note">The template is our league's usual team: the eleven players most of us started and the captain most of us picked, chosen again every week. It would have scored <strong>{{ template_total }}</strong>. Above zero means your own ideas beat copying the league.</p>
   <div class="table-wrap">
   <table>
     <thead><tr>
       <th class="ctr" style="width:28px">#</th><th>Team</th><th>Manager</th>
-      <th class="num">XI + Cap Pts</th><th class="num">PAR</th>
+      <th class="num">XI + Cap Pts</th><th class="num">v Template</th>
     </tr></thead>
     <tbody>
       {% for r in par_table %}
@@ -2103,7 +2157,7 @@
   {% if watch.doubts %}<p class="stat-note"><strong>Doubts:</strong> {% for p in watch.doubts %}{{ p.name }} ({{ p.team }}), {{ p.text }}, in {{ p.owners }} of our teams{{ "; " if not loop.last else "." }}{% endfor %} Check again before the deadline.</p>{% endif %}
   <h3 class="sub-title">Projected Points</h3>
   {% endif %}
-  <p class="stat-note">Each manager's current squad projected onto the upcoming gameweek using FPL's expected points (captain doubled). A forecast, not a promise.</p>
+  <p class="stat-note">Each manager's current squad projected onto the upcoming gameweek using FPL's expected points (captain doubled, no chips). A forecast, not a promise.</p>
   <div class="table-wrap">
   <table>
     <thead><tr>
@@ -2374,7 +2428,7 @@
   </div>
   {% endif %}
 
-  <p class="stat-note">"Net" = points gained by players bought minus players sold, after hit costs. "Deadline%" = share of transfers made in the final 3 hours before the deadline. "Rage%" = share made within a day of the previous gameweek's final whistle. "Used" = unique players fielded all season{% if churn_corr is not none %} (churn vs final position correlation: r = {{ "%+.2f"|format(churn_corr) }}){% endif %}.</p>
+  <p class="stat-note">"Net" = what the players bought scored minus the players sold, in the week of each move only, after hits. Wildcard and Free Hit weeks are left out. "Deadline%" = share of transfers made in the final 3 hours before the deadline. "Rage%" = share made within a day of the previous gameweek's final whistle. "Used" = unique players fielded all season{% if churn_corr is not none %} (churn vs final position correlation: r = {{ "%+.2f"|format(churn_corr) }}){% endif %}.</p>
   <div class="table-wrap">
   <table>
     <thead><tr>
@@ -2434,7 +2488,7 @@
 
   {% if sliding_doors %}
   <h3 class="sub-title" style="margin-top:18px;">Sliding Doors &mdash; GW{{ event }}</h3>
-  <p class="stat-note">What if you'd made no moves this week? Last GW's XI scored on GW{{ event }} vs what you actually got. "Diff" positive = your transfers/captaincy paid off.</p>
+  <p class="stat-note">What if you'd made no moves this week? Last GW's XI scored on GW{{ event }} vs the XI you picked, after hits. Points from chips are left out of both sides. "Diff" positive = your transfers, line-up and captain paid off.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Team</th><th>Manager</th><th class="num">Stand-Pat</th><th class="num">Actual</th><th class="num">Diff</th></tr></thead>
@@ -2662,7 +2716,7 @@
   </div>
   <div class="vt-pane" data-pane="nothing">
   <h3 class="sub-title">What If You'd Done Nothing?</h3>
-  <p class="stat-note">The counterfactual season: your GW1 starting XI (and GW1 captain) held every week, no transfers, no chips. "Diff" = your real total minus the do-nothing total &mdash; positive means your meddling actually helped.</p>
+  <p class="stat-note">The counterfactual season: your GW1 starting XI (and GW1 captain) held every week, no transfers, no chips, no automatic subs. "Diff" = your real total minus the do-nothing total &mdash; positive means your meddling actually helped.</p>
   <div class="table-wrap">
   <table>
     <thead><tr>
@@ -2742,7 +2796,7 @@
 
   {% if doppelgangers %}
   <h3 class="sub-title">The Doppelgangers</h3>
-  <p class="stat-note">Who's been copying who &mdash; the most similar squads by average starting-XI overlap.</p>
+  <p class="stat-note">The most similar teams: how much of the starting eleven two managers have shared, on average, over the season. Alike, not necessarily copied.</p>
   <div class="pill-grid" style="margin-bottom:16px;">
     {% for r in doppelgangers %}
     <div class="pill">
@@ -2817,7 +2871,7 @@
         {% endfor %}</div>
       </div>
       <div class="vt-pane on" data-pane="table">
-      <p class="stat-note">Most-owned players across the season (avg % of the league).</p>
+      <p class="stat-note">Most-owned players across the season (avg % of the league, counting every week).</p>
       <div class="table-wrap">
       <table>
         <thead><tr><th>Player</th><th>Team</th><th class="num">Avg Own</th></tr></thead>
@@ -2948,6 +3002,7 @@
       ({{ "%+.1f"|format(last_season.league_avg_now - last_season.league_avg_last) }}).
     {% endif %}
     {% if last_season.leader_last %}A year ago, <strong>{{ last_season.leader_last.team }}</strong> led on {{ last_season.leader_last.total }}.{% endif %}
+    {% if last_season.rise is not none and last_season.rise %}The whole world is scoring {{ "more" if last_season.rise > 0 else "less" }} this season: its average is {{ last_season.rise|abs }} points {{ "higher" if last_season.rise > 0 else "lower" }} than at this stage last year. <strong>Fair &Delta;</strong> takes that out, and on it <strong>{{ last_season.ahead }} of {{ last_season.managers|length }}</strong> are ahead of last year.{% endif %}
   </p>
 
   {% if last_season.managers %}
@@ -2955,7 +3010,7 @@
   <table>
     <thead><tr>
       <th>Team</th><th>Manager</th>
-      <th class="num">This Year</th><th class="num">Last Year</th><th class="num">&Delta;</th>
+      <th class="num">This Year</th><th class="num">Last Year</th><th class="num">&Delta;</th>{% if last_season.rise is not none %}<th class="num">Fair &Delta;</th>{% endif %}
       <th class="num">Rank Now</th><th class="num">Rank Then</th>
     </tr></thead>
     <tbody>
@@ -2965,7 +3020,7 @@
         <td>{{ r.manager }}</td>
         <td class="num bold">{{ r.this_total }}</td>
         <td class="num muted">{{ r.last_total }}</td>
-        <td class="num bold {{ 'pos' if r.delta > 0 else ('neg' if r.delta < 0 else 'muted') }}">{{ "%+d"|format(r.delta) }}</td>
+        {% if r.fair is none %}<td class="num bold {{ 'pos' if r.delta > 0 else ('neg' if r.delta < 0 else 'muted') }}">{{ "%+d"|format(r.delta) }}</td>{% else %}<td class="num muted">{{ "%+d"|format(r.delta) }}</td><td class="num bold {{ 'pos' if r.fair > 0 else ('neg' if r.fair < 0 else 'muted') }}">{{ "%+d"|format(r.fair) if r.fair else "0" }}</td>{% endif %}
         <td class="num">{{ r.this_rank|ordinal }}</td>
         <td class="num muted">{{ r.last_rank|ordinal }}</td>
       </tr>
@@ -2991,7 +3046,6 @@
     .fo-card { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:10px 12px; min-width:0; }
     .fo-card .fo-big { font-size:22px; font-weight:800; color:var(--strong); }
     .fo-card .fo-lbl { font-size:11px; color:var(--muted); }
-    .fo-card.fo-hot .fo-big { color:var(--red); }
     .fo-squads { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
     .fo-squad { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:0; font-size:12px; }
     .fo-squad h4 { font-size:12px; color:var(--strong); margin-bottom:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -3007,18 +3061,22 @@
     .fo-follow { color:var(--red); font-weight:600; }
     .fo-table td { vertical-align:top; font-size:12px; }
     .fo-pill { cursor:pointer; }
+    .fo-ahead { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:14px; }
+    .fo-split { height:10px; border-radius:3px; background:var(--base); margin:6px 0 4px; overflow:hidden; }
+    .fo-split i { display:block; height:100%; background:var(--green); }
+    .fo-odds { display:flex; justify-content:space-between; font-size:13px; font-weight:600; }
     @media (max-width: 560px) { .fo-verdict, .fo-squads { gap:6px; } .fo-card .fo-big { font-size:18px; } }
   </style>
 
   {% if face_off.top %}
   <h3 class="sub-title">Copycat Watch</h3>
-  <p class="stat-note">The pairs where one manager's buys most often land 1&ndash;{{ face_off.lag }} gameweeks after the other's, beyond what chance and the rest of TML would explain. Tap one to load it below.</p>
+  <p class="stat-note">The pairs where one manager's buys most often land 1&ndash;{{ face_off.lag }} gameweeks after the other's. Some pairs always will: shuffle everyone's buys at random and the top pair looks just as close, so this is for fun, not proof. Tap one to load it below.</p>
   <div class="pill-grid" style="margin-bottom:16px;">
     {% for r in face_off.top %}
     <div class="pill fo-pill" data-a="{{ r.a }}" data-b="{{ r.b }}" role="button" tabindex="0">
-      <div class="pill-top">{{ r.p }}% copy chance</div>
+      <div class="pill-top">{{ r.n }} of {{ r.buys }} buys</div>
       <div class="pill-main">{{ r.copier }}</div>
-      <div class="pill-sub">follows {{ r.copied }} &middot; {{ r.obs|round(1) }} vs {{ r.exp }} by chance</div>
+      <div class="pill-sub">after {{ r.copied }} had them</div>
     </div>
     {% endfor %}
   </div>
@@ -3032,12 +3090,13 @@
     <select id="fo-gw" aria-label="Gameweek"></select>
   </div>
   <div class="fo-verdict" id="fo-verdict"></div>
+  <div class="fo-ahead" id="fo-ahead" hidden></div>
   <div class="fo-squads" id="fo-squads"></div>
   <div class="fo-chart" id="fo-chart"></div>
   <h3 class="sub-title">Transfers, side by side</h3>
-  <p class="stat-note"><span class="fo-follow">Red</span> = bought 1&ndash;{{ face_off.lag }} GWs after the other manager bought the same player. Free Hit buys are left out; Wildcard buys count half.</p>
+  <p class="stat-note"><span class="fo-follow">Red</span> = bought 1&ndash;{{ face_off.lag }} GWs after the other manager bought the same player. Free Hit buys are left out.</p>
   <div class="table-wrap"><table class="fo-table" id="fo-timeline"><thead><tr><th class="ctr" style="width:44px">GW</th><th id="fo-th-a"></th><th id="fo-th-b"></th></tr></thead><tbody></tbody></table></div>
-  <p class="stat-note" style="margin-top:8px;">How the copy chance works: count A's buys of a player B had bought 1&ndash;{{ face_off.lag }} gameweeks earlier, and compare that with how many you'd expect anyway, from how much the rest of TML (and the whole game) was buying that player and how often B transfers. A move the whole league made together counts for almost nothing; a pick only B had made counts for a lot. It assumes 1 pair in 10 copies, and that a copier takes 1 in 5 of their buys from the other. A shared source, like the same YouTuber, looks exactly like copying.</p>
+  <p class="stat-note" style="margin-top:8px;">How it works: count A's buys of a player B had bought 1&ndash;{{ face_off.lag }} gameweeks earlier. Players tried and dropped while building a Wildcard don't count. Copycat Watch picks the pairs furthest above what you'd expect from how much the rest of TML, and the whole game, was buying those players. A shared source, like the same YouTuber, looks exactly like copying.</p>
 </div>
 <script id="faceoff-data" type="application/json">{{ face_off|tojson }}</script>
 <script>
@@ -3064,15 +3123,26 @@
     function verdict(a, b) {
       var box = $('fo-verdict'); box.textContent = '';
       [[a, b], [b, a]].forEach(function (ab) {
-        var p = pair(ab[0], ab[1]); var c = el('div', 'fo-card' + (p && p.p >= 50 ? ' fo-hot' : ''));
-        c.appendChild(el('div', 'fo-lbl', first(mgr[ab[0]]) + ' copying ' + first(mgr[ab[1]])));
-        c.appendChild(el('div', 'fo-big', p ? p.p + '%' : '–'));
+        var p = pair(ab[0], ab[1]); var c = el('div', 'fo-card');
+        c.appendChild(el('div', 'fo-lbl', first(mgr[ab[0]]) + ' after ' + first(mgr[ab[1]])));
+        c.appendChild(el('div', 'fo-big', p ? p.follows.length + ' of ' + p.buys : '–'));
         if (p) {
-          c.appendChild(el('div', 'fo-lbl', p.obs + ' of ' + p.buys + ' buys followed, ' + p.exp + ' expected by chance' + (p.same ? ' · ' + p.same + ' same-week' : '')));
+          c.appendChild(el('div', 'fo-lbl', 'buys made 1–' + D.lag + ' weeks later' + (p.same ? ' · ' + p.same + ' same-week' : '')));
           if (p.follows.length) c.appendChild(el('div', 'fo-lbl', p.follows.map(function (f) { return 'GW' + f.gw + ' ' + pname(f.el) + ' (+' + f.lag + ')'; }).join(' · ')));
         }
         box.appendChild(c);
       });
+    }
+
+    // chance of finishing the season above the other, from the same sums as the title odds
+    function ahead(a, b) {
+      var box = $('fo-ahead'), k = D.above && (a < b ? D.above[a + '-' + b] : D.above[b + '-' + a]);
+      box.hidden = k == null; if (k == null) return;
+      var pa = a < b ? k : 100 - k, say = function (p) { return p < 1 ? '<1%' : (p > 99 ? '>99%' : p + '%'); };
+      box.textContent = '';
+      box.appendChild(el('div', 'fo-lbl', 'Who finishes the season higher?'));
+      var bar = el('div', 'fo-split'), l = el('i'); l.style.width = pa + '%'; bar.appendChild(l); box.appendChild(bar);
+      var row = el('div', 'fo-odds'); row.appendChild(el('span', null, first(mgr[a]) + ' ' + say(pa))); row.appendChild(el('span', null, first(mgr[b]) + ' ' + say(100 - pa))); box.appendChild(row);
     }
 
     function squads(a, b, g) {
@@ -3152,7 +3222,7 @@
     function render() {
       var a = +selA.value, b = +selB.value, g = +selG.value;
       if (a === b) { b = +(D.managers.find(function (m) { return m.id !== a; }).id); selB.value = b; }
-      verdict(a, b); squads(a, b, g); chart(a, b); timeline(a, b);
+      verdict(a, b); ahead(a, b); squads(a, b, g); chart(a, b); timeline(a, b);
     }
     [selA, selB, selG].forEach(function (s) { s.addEventListener('change', render); });
     document.querySelectorAll('.fo-pill').forEach(function (p) {
@@ -3751,6 +3821,15 @@
   /* ============================================================ */
 
   /* ===== Sortable Tables ===== */
+  // "1.0m", "201k", "-120" with a proper minus sign, "4th", "<1%", "GW12" and "£102.3m" as numbers
+  function sortNumber(text) {
+    var m = /^(<)?\s*(?:GW)?\s*([+\-\u2212])?\s*\u00a3?\s*([+\-\u2212])?(\d[\d,]*\.?\d*|\.\d+)\s*(k|m)?(?![a-z]{3})/i.exec(text);
+    if (!m) return null;
+    var n = parseFloat(m[4].replace(/,/g, '')) * ({k: 1e3, m: 1e6}[(m[5] || '').toLowerCase()] || 1);
+    if (m[1]) n -= 0.5;
+    var sign = m[2] || m[3];
+    return sign && sign !== '+' ? -n : n;
+  }
   try {
     document.querySelectorAll('table').forEach(function(table) {
       if (table.id === 'progression-table' || table.id === 'chip-ranking-table') return;
@@ -3782,22 +3861,32 @@
         if (th.colSpan > 1) return;
         th.style.cursor = 'pointer';
         th.title = 'Click to sort';
-        var asc = true;
+        // Places read best with 1 on top; every other number with the biggest on top.
+        var name = th.textContent.trim().toLowerCase();
+        var lowFirst = /^(#|gw|pos|xrank|overall|peak|final|place|start|now|rank|rank now|rank then|.*\bor)$/.test(name);
         th.addEventListener('click', function() {
           var tdIdx = colOffset + idx;
           if (tdIdx >= numCols) return;
           var rowsArr = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
-          rowsArr.sort(function(a, b) {
-            var aVal = (a.querySelectorAll('td')[tdIdx] || {}).textContent || '';
-            var bVal = (b.querySelectorAll('td')[tdIdx] || {}).textContent || '';
-            aVal = aVal.trim(); bVal = bVal.trim();
-            var aNum = parseFloat(aVal.replace(/[^0-9.\-+]/g, ''));
-            var bNum = parseFloat(bVal.replace(/[^0-9.\-+]/g, ''));
-            if (!isNaN(aNum) && !isNaN(bNum)) return asc ? aNum - bNum : bNum - aNum;
-            return asc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
-          });
-          rowsArr.forEach(function(r) { tbody.appendChild(r); });
-          asc = !asc;
+          var keys = rowsArr.map(function(r) { return ((r.querySelectorAll('td')[tdIdx] || {}).textContent || '').trim(); });
+          var nums = keys.map(sortNumber);
+          var filled = keys.filter(function(k) { return k && !/^[\u2012-\u2015\-]+$/.test(k); }).length;
+          var numeric = nums.filter(function(n) { return n !== null; }).length > filled / 2;
+          if (name === 'gap') nums = nums.map(function(n) { return n === null ? 0 : n; });   // the leader
+          // a column of places 1 to N, whatever its heading
+          var top = Math.max.apply(null, nums), places = nums.length > 5 && nums.indexOf(null) < 0
+            && Math.min.apply(null, nums) === 1 && top <= nums.length && top > nums.length * 0.8
+            && nums.every(function(n) { return n % 1 === 0; });
+          var was = th.getAttribute('aria-sort');
+          var up = was ? was === 'descending' : (numeric ? lowFirst || places : true);
+          ths.forEach(function(o) { o.removeAttribute('aria-sort'); });
+          th.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+          rowsArr.map(function(r, i) { return {r: r, i: i, v: numeric ? nums[i] : (keys[i] || null)}; })
+            .sort(function(a, b) {
+              if (a.v === null || b.v === null) return (a.v === null) - (b.v === null) || a.i - b.i;   // blanks last
+              var d = numeric ? a.v - b.v : a.v.localeCompare(b.v);
+              return (up ? d : -d) || a.i - b.i;
+            }).forEach(function(x) { tbody.appendChild(x.r); });
         });
       });
     });
@@ -3904,16 +3993,14 @@
         new Chart(canvas, {
           type: 'bar',
           data: {
-            labels: gwBreakdown.map(function(r) { return r.entry_name; }),
+            labels: gwBreakdown.map(function(r) { return r.entry_name + '  ' + r.net; }),
             datasets: [
-              { label: 'Base Points', data: gwBreakdown.map(function(r) { return r.base; }),
+              { label: 'Rest of team', data: gwBreakdown.map(function(r) { return r.base; }),
                 backgroundColor: SLATE, stack: 'positive', borderRadius: 2 },
-              { label: 'Captain Bonus', data: gwBreakdown.map(function(r) { return r.captain_bonus; }),
+              { label: 'Captain', data: gwBreakdown.map(function(r) { return r.captain_bonus; }),
                 backgroundColor: BLUE, stack: 'positive', borderRadius: 2 },
-              { label: 'Transfer Net', data: gwBreakdown.map(function(r) { return Math.max(r.transfer_net, 0); }),
+              { label: 'New signings', data: gwBreakdown.map(function(r) { return Math.max(r.signings, 0); }),
                 backgroundColor: GREEN, stack: 'positive', borderRadius: 2 },
-              { label: 'Transfer Loss', data: gwBreakdown.map(function(r) { return Math.min(r.transfer_net, 0); }),
-                backgroundColor: ORANGE, stack: 'negative', borderRadius: 2 },
               { label: 'Hits', data: gwBreakdown.map(function(r) { return -r.hits; }),
                 backgroundColor: RED, stack: 'negative', borderRadius: 2 },
             ],
@@ -3944,7 +4031,7 @@
         canvas2.parentElement.style.display = '';
         if (cssBars2) cssBars2.style.display = 'none';
         var pts = xptsData.map(function(r) {
-          return { x: r.total_xpts, y: r.total_actual, label: r.entry_name, diff: r.diff };
+          return { x: r.total_xpts, y: r.total_actual, label: r.entry_name, luck: r.luck };
         });
         var allVals = pts.map(function(p) { return p.x; }).concat(pts.map(function(p) { return p.y; }));
         var minV = Math.floor(Math.min.apply(null, allVals) * 0.95);
@@ -3954,7 +4041,7 @@
           data: {
             datasets: [{
               label: 'Managers', data: pts,
-              backgroundColor: pts.map(function(p) { return p.diff >= 0 ? GREEN : RED; }),
+              backgroundColor: pts.map(function(p) { return p.luck >= 0 ? GREEN : RED; }),
               pointRadius: 7, pointHoverRadius: 10,
             }, {
               label: '45\u00b0 line', data: [{ x: minV, y: minV }, { x: maxV, y: maxV }],
@@ -3966,7 +4053,7 @@
             responsive: true, maintainAspectRatio: false,
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(ctx) {
               var p = ctx.raw; if (!p.label) return '';
-              return p.label + ': xPts ' + p.x + ', Actual ' + p.y + ' (diff ' + (p.diff >= 0 ? '+' : '') + p.diff + ')';
+              return p.label + ': xPts ' + p.x + ', Actual ' + p.y + ' (luck ' + (p.luck >= 0 ? '+' : '') + p.luck + ')';
             } } } },
             scales: {
               x: { title: { display: true, text: 'Expected Points (xPts)' }, min: minV, max: maxV },
