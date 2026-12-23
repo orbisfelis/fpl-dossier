@@ -318,12 +318,13 @@ def _prev_season_stats(prev_db_path: Path, league_id: int, event: int) -> dict |
             return None
         rows = conn.execute(
             """SELECT m.entry_id, m.entry_name, m.player_name,
-                      mg.points, mg.total_points
+                      mg.points - COALESCE(mg.event_transfers_cost, 0) AS points, mg.total_points
                FROM manager_gameweeks mg
                JOIN managers m ON m.entry_id = mg.entry_id
                WHERE m.league_id = ? AND mg.event = ?
                ORDER BY mg.total_points DESC""",
             (prev_league, event)).fetchall()
+        world = _world_total(conn, event)
         conn.close()
     except sqlite3.Error:
         return None
@@ -358,7 +359,15 @@ def _prev_season_stats(prev_db_path: Path, league_id: int, event: int) -> dict |
         "league_avg": round(sum(pts) / len(pts), 1) if pts else None,
         "leader": {"team": rows[0]["entry_name"], "total": rows[0]["total_points"]},
         "totals": totals,
+        "world": world,
     }
+
+
+def _world_total(conn: sqlite3.Connection, event: int) -> int | None:
+    """FPL's average score for the whole game, added up to this gameweek. None if a week is missing."""
+    rows = [r[0] for r in conn.execute(
+        "SELECT average_entry_score FROM gameweeks WHERE id <= ?", (event,))]
+    return sum(rows) if len(rows) == event and all(rows) else None
 
 
 # A running joke, scoped to exactly one league and one season on purpose.
@@ -838,6 +847,54 @@ def _poisson_pmf(k: int, lam: float) -> float:
     return math.exp(k * math.log(lam) - lam - math.lgamma(k + 1))
 
 
+def _real_buys(conn: sqlite3.Connection, entries: list[int],
+               event: int) -> dict[int, list[tuple[int, int, int]]]:
+    """(gameweek, player in, player out) for each manager's transfers that lasted to the deadline.
+
+    The transfer log also keeps every player tried and dropped while building a Wildcard
+    or Free Hit team. Those never played for anyone, so they are left out, and a chain
+    A>B, B>C becomes A>C. A player sold and bought back before the deadline isn't a buy."""
+    ph = ",".join("?" * len(entries))
+    squads: dict[tuple[int, int], set[int]] = defaultdict(set)
+    for r in conn.execute(f"SELECT entry_id, event, element FROM manager_picks "
+                          f"WHERE event <= ? AND entry_id IN ({ph})", (event, *entries)):
+        squads[r["entry_id"], r["event"]].add(r["element"])
+    freehit = {(r["entry_id"], r["event"]) for r in conn.execute(
+        f"SELECT entry_id, event FROM manager_chips WHERE chip = 'freehit' AND entry_id IN ({ph})", entries)}
+    log: dict[tuple[int, int], list] = defaultdict(list)
+    for r in conn.execute(f"""
+            SELECT entry_id, event, element_in, element_out FROM manager_transfers
+            WHERE event <= ? AND entry_id IN ({ph}) ORDER BY event, time""", (event, *entries)):
+        log[r["entry_id"], r["event"]].append((r["element_in"], r["element_out"]))
+    buys: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+    for (e, ev), moves in log.items():
+        now = squads.get((e, ev))
+        # a Free Hit squad reverts, so the team before it is the one that was changed
+        before = squads.get((e, ev - 2 if (e, ev - 1) in freehit else ev - 1), set())
+        came_for = dict(moves)
+        seen: set[int] = set()
+        week: list[list[int]] = []
+        for el_in, _ in moves:
+            if el_in in seen or el_in in before or (now is not None and el_in not in now):
+                continue
+            seen.add(el_in)
+            out, steps = came_for[el_in], 0
+            while before and out not in before and out in came_for and steps < 50:
+                out, steps = came_for[out], steps + 1
+            week.append([el_in, out])
+        # The log keeps one copy of a repeated swap, which can break a chain: any player
+        # who really left but wasn't matched takes the place of one who didn't.
+        if now is not None and before:
+            left = [el for el in before - now if el not in {o for _, o in week}]
+            matched: set[int] = set()
+            for w in week:
+                if left and (w[1] in now or w[1] not in before or w[1] in matched):
+                    w[1] = left.pop()
+                matched.add(w[1])
+        buys[e].extend((ev, el_in, out) for el_in, out in week)
+    return buys
+
+
 def _face_off(conn: sqlite3.Connection, event: int,
               names: dict[int, tuple[str, str]]) -> dict:
     """Data for the Face-Off section: every squad, every transfer, and a copy index
@@ -851,8 +908,9 @@ def _face_off(conn: sqlite3.Connection, event: int,
     and a pick only B had made a week earlier is worth a lot. Free Hit buys are
     skipped and Wildcard buys count half. Observed vs expected goes through Poisson
     likelihoods for "independent" and "copying" (1 in 5 of A's buys taken from B)
-    with a 1-in-10 prior, giving a probability. A shared source (the same YouTuber)
-    looks exactly like copying; the number can't tell them apart."""
+    with a 1-in-10 prior, giving a score used only to pick the pairs to show. It is not
+    published as a chance of copying: with buys shuffled at random inside each week, the
+    top pair still scores 55 to 99 (GW16, 26/27), so the page gives the counts instead."""
     entries = list(names)
     if len(entries) < 2:
         return {}
@@ -867,14 +925,8 @@ def _face_off(conn: sqlite3.Connection, event: int,
         if r["is_captain"]:
             caps[r["entry_id"]][r["event"]] = r["element"]
         used.add(r["element"])
-    buys: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
-    for r in _rows(conn.execute(f"""
-            SELECT entry_id, event, element_in, element_out FROM manager_transfers
-            WHERE event <= ? AND entry_id IN ({ph}) ORDER BY event, time""", (event, *entries))):
-        # one buy per player per week: in-and-out shuffles before a deadline repeat rows
-        if not any(ev == r["event"] and el == r["element_in"] for ev, el, _ in buys[r["entry_id"]]):
-            buys[r["entry_id"]].append((r["event"], r["element_in"], r["element_out"]))
-        used.update((r["element_in"], r["element_out"]))
+    buys = _real_buys(conn, entries, event)
+    used.update(el for moves in buys.values() for _, el_in, el_out in moves for el in (el_in, el_out))
 
     # Global buying: transfers_in per player per GW, and the estimated number of teams.
     tin: dict[tuple[int, int], float] = defaultdict(float)
@@ -936,8 +988,9 @@ def _face_off(conn: sqlite3.Connection, event: int,
             l0 = _poisson_pmf(obs, expected)
             l1 = _poisson_pmf(obs, expected + FACEOFF_COPY_RATE * n)
             post = FACEOFF_PRIOR * l1 / (FACEOFF_PRIOR * l1 + (1 - FACEOFF_PRIOR) * l0) if n else 0.0
-            pairs[f"{a}-{b}"] = {"obs": round(obs, 1), "exp": round(expected, 1), "buys": len(buys[a]),
-                                 "same": same, "p": round(100 * post), "follows": follows}
+            pairs[f"{a}-{b}"] = {"obs": round(obs, 1), "exp": round(expected, 1),
+                                 "buys": sum(weight[(a, ev, el)] > 0 for ev, el, _ in buys[a]),
+                                 "same": same, "score": post, "follows": follows}
 
     overlap: dict[str, list] = {}
     for i, a in enumerate(entries):
@@ -950,10 +1003,13 @@ def _face_off(conn: sqlite3.Connection, event: int,
     for i, a in enumerate(entries):
         for b in entries[i + 1:]:
             ab, ba = pairs[f"{a}-{b}"], pairs[f"{b}-{a}"]
-            lead = (a, b, ab) if ab["p"] >= ba["p"] else (b, a, ba)
+            lead = (a, b, ab) if ab["score"] >= ba["score"] else (b, a, ba)
             top.append({"a": lead[0], "b": lead[1], "copier": names[lead[0]][1], "copied": names[lead[1]][1],
-                        "p": lead[2]["p"], "obs": lead[2]["obs"], "exp": lead[2]["exp"]})
-    top.sort(key=lambda r: (-r["p"], -(r["obs"] - r["exp"])))
+                        "score": lead[2]["score"], "n": len(lead[2]["follows"]), "buys": lead[2]["buys"],
+                        "obs": lead[2]["obs"], "exp": lead[2]["exp"]})
+    top.sort(key=lambda r: (-r["score"], -(r["obs"] - r["exp"])))
+    for r in (*top, *pairs.values()):
+        del r["score"]
 
     players = {r["id"]: [r["web_name"], r["element_type"], r["short_name"]]
                for r in _rows(conn.execute("""
@@ -1110,7 +1166,7 @@ def _past_records(conn: sqlite3.Connection, entries: list[int]) -> dict[int, flo
 def _title_odds(totals: dict[int, int], played: int, remaining: int,
                 captain_loss: dict[int, float] | None = None,
                 record: dict[int, float] | None = None,
-                leader: int | None = None) -> dict[int, dict]:
+                leader: int | None = None, places: bool = False) -> dict[int, dict]:
     """Each manager's chance of winning the league, of a top-three finish, and of finishing
     above today's leader ("pass"; None for the leader).
 
@@ -1119,7 +1175,10 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
     (captain_loss = points a week lost to their best starter) and past seasons (record, see
     _past_records), plus weekly noise. Those are independent
     normals, so the chances come from an integral rather than a simulation: the same
-    table always gives the same odds, and level managers get equal ones."""
+    table always gives the same odds, and level managers get equal ones.
+
+    With ``places``, each manager also gets the chance of every finishing place, and "z", a
+    likely final total in units that give the chance of any one of them beating another."""
     if len(totals) < 2 or played < 1:
         return {}
     ids = list(totals)
@@ -1144,6 +1203,9 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
                # two independent normals, so the gap between them has sd * sqrt(2)
                "pass": None if e == first else 0.5 * math.erfc((mu[first] - mu[e]) / sd / 2)}
            for e in ids}
+    if places:
+        for e in ids:
+            out[e]["places"], out[e]["z"] = [0.0] * len(ids), mu[e] / sd / 2
     lo, hi, steps = min(mu.values()) - 5 * sd, max(mu.values()) + 5 * sd, 400
     dx = (hi - lo) / steps
     for k in range(steps + 1):
@@ -1160,6 +1222,15 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
                     n0, n1, n2 = n0 * (1 - a), n1 * (1 - a) + n0 * a, n2 * (1 - a) + n1 * a
             out[e]["win"] += dens * n0
             out[e]["top3"] += dens * (n0 + n1 + n2)
+            if places and k % 2 == 0:       # half the steps are plenty here
+                spread = [1.0]              # chance that 0, 1, 2 ... others finish above x
+                for f in ids:
+                    if f != e:
+                        a = above[f]
+                        spread = [x0 * (1 - a) + x1 * a
+                                  for x0, x1 in zip(spread + [0.0], [0.0] + spread)]
+                for i, v in enumerate(spread):
+                    out[e]["places"][i] += 2 * dens * v
     return out
 
 
@@ -1212,12 +1283,16 @@ def _chips_left(conn, leaderboard: list[dict], event: int, last: int) -> dict | 
             (first, event))):
         used[r["entry_id"]][r["chip"]] = r["event"]
     weeks = end - event
+    due = conn.execute("SELECT deadline_time AS d FROM gameweeks WHERE id = ?", (end,)).fetchone()
+    due = (datetime.fromisoformat(due["d"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/London"))
+           if due and due["d"] else None)
     rows = [{"entry_name": r["entry_name"], "player_name": r["player_name"],
              "used": [used[r["entry_id"]].get(c) for c in CHIP_ORDER],
              "left": sum(c not in used[r["entry_id"]] for c in CHIP_ORDER)}
             for r in leaderboard]
     rows.sort(key=lambda r: -r["left"])     # stable, so level managers stay in table order
     return {"rows": rows, "total": sum(r["left"] for r in rows), "weeks": weeks,
+            "due": f"{due:%A} {due.day} {due:%B}, {due:%H:%M}" if due else None,
             "from": max(event + 1, first), "to": end, "clear": sum(not r["left"] for r in rows),
             "by_chip": [sum(r["used"][i] is None for r in rows) for i in range(4)],
             # One chip a week: this many or more left means one every week from now on.
@@ -1527,6 +1602,165 @@ def _drop_zone(odds: dict[int, float], leaderboard: list[dict]) -> dict | None:
             for r in reversed(leaderboard) if odds.get(r["entry_id"], 0) >= 0.01]
     rows.sort(key=lambda r: -r["pct"])
     return {"rows": rows, "live": sum(5 <= r["pct"] <= 95 for r in rows)} if rows else None
+
+
+FINISH_CHANCE, ALIVE = 0.8, 0.05
+
+
+def _likely_places(chances: list[float]) -> tuple[int, int]:
+    """The narrowest run of places holding at least 80% of the chance."""
+    n = len(chances)
+    for width in range(1, n + 1):
+        lo = max(range(n - width + 1), key=lambda i: sum(chances[i:i + width]))
+        if sum(chances[lo:lo + width]) >= FINISH_CHANCE * sum(chances):
+            break
+    return lo + 1, lo + width
+
+
+def _finish(odds: dict[int, dict], drop: dict[int, float], leaderboard: list[dict]) -> dict | None:
+    """Everyone's likely final places, and who still has a real chance in each race."""
+    rows, n = [], len(leaderboard)
+    for r in leaderboard:
+        o = odds.get(r["entry_id"])
+        if not o or "places" not in o:
+            continue
+        lo, hi = _likely_places(o["places"])
+        rows.append({"entry_name": r["entry_name"], "player_name": r["player_name"], "now": r["pos"],
+                     "lo": lo, "hi": hi, "left": round(100 * (lo - 1) / n, 2),
+                     "width": round(100 * (hi - lo + 1) / n, 2), "dot": round(100 * (r["pos"] - .5) / n, 2),
+                     "title": o["win"] >= ALIVE, "top3": o["top3"] >= ALIVE,
+                     "drop": drop.get(r["entry_id"], 0) >= ALIVE})
+    if not rows:
+        return None
+    return {"rows": rows, "n": n, "title": sum(r["title"] for r in rows),
+            "top3": sum(r["top3"] for r in rows), "drop": sum(r["drop"] for r in rows),
+            "none": [r["entry_name"] for r in rows if not (r["title"] or r["top3"] or r["drop"])]}
+
+
+def _split(conn, league_id: int, event: int, leaderboard: list[dict]) -> dict | None:
+    """Which players and matches made the gaps between our scores this week.
+
+    A player's share is how far his points for each of us move with our scores (covariance
+    over variance), so the shares, with hits, add up to 1. Someone everybody had gets nearly
+    nothing however many he scores."""
+    ids = [r["entry_id"] for r in leaderboard]
+    score = {r["entry_id"]: r["points"] or 0 for r in leaderboard}
+    n = len(ids)
+    if n < 6:
+        return None
+    avg = statistics.mean(score.values())
+    var = sum((v - avg) ** 2 for v in score.values())
+    if not var:
+        return None
+    by_player: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    by_match: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    armband: dict[int, set[int]] = defaultdict(set)
+    played: dict[int, set[int]] = defaultdict(set)
+    raw: dict[int, int] = {}
+    for r in conn.execute("""
+            SELECT mp.entry_id, mp.element, mp.multiplier, pg.fixture, pg.total_points AS pts
+            FROM manager_picks mp
+            LEFT JOIN player_gameweeks pg ON pg.element = mp.element AND pg.event = mp.event
+            WHERE mp.event = ? AND mp.multiplier > 0""", (event,)):
+        if r["entry_id"] not in score:
+            continue
+        pts = (r["pts"] or 0) * r["multiplier"]
+        by_player[r["element"]][r["entry_id"]] += pts
+        by_match[r["fixture"]][r["entry_id"]] += pts
+        played[r["element"]].add(r["entry_id"])
+        if r["multiplier"] > 1:
+            armband[r["element"]].add(r["entry_id"])
+    for r in conn.execute("SELECT element, event_points FROM v_player_event_points WHERE event = ?", (event,)):
+        raw[r["element"]] = r["event_points"] or 0
+
+    def share(got: dict[int, int]) -> float:
+        return sum(p * (score[e] - avg) for e, p in got.items()) / var
+
+    names = {r["id"]: r["web_name"] for r in conn.execute("SELECT id, web_name FROM players")}
+    ranked = sorted(((share(got), el) for el, got in by_player.items()), reverse=True)
+    mean = lambda group: round(statistics.mean(score[e] for e in group))
+    rows = []
+    for sh, el in ranked[:5]:
+        if sh < 0.05:
+            break
+        own, cap = played[el], armband[el]
+        # when nearly all of us had him, the armband is what made the difference
+        use, verb = (cap, "captained") if n - len(own) < 4 and 0 < len(cap) < n else (own, "played")
+        rest = [e for e in ids if e not in use]
+        rows.append({"name": names.get(el, "?"), "pts": raw.get(el, 0), "share": round(100 * sh),
+                     "width": round(100 * sh / ranked[0][0], 1), "verb": verb, "n": len(use),
+                     "with": mean(use), "others": len(rest), "without": mean(rest) if rest else None})
+    matches = {r["id"]: f"{r['h']} v {r['a']}" for r in conn.execute("""
+        SELECT f.id, h.short_name AS h, a.short_name AS a FROM fixtures f
+        JOIN teams h ON h.id = f.team_h JOIN teams a ON a.id = f.team_a WHERE f.event = ?""", (event,))}
+    games = sorted(((share(got), fx) for fx, got in by_match.items() if fx in matches), reverse=True)[:3]
+    shared = max(((raw.get(el, 0), sh, el) for sh, el in ranked
+                  if raw.get(el, 0) >= 10 and len(played[el]) >= 0.8 * n and sh < 0.15), default=None)
+    return {"rows": rows, "games": [{"name": matches[fx], "share": round(100 * sh)} for sh, fx in games if sh >= .05],
+            "shared": {"name": names[shared[2]], "pts": shared[0], "n": len(played[shared[2]]),
+                       "share": round(100 * shared[1])} if shared else None} if rows else None
+
+
+def _safe_line(conn, prev_db: Path | None, league_id: int, series: dict[int, list], event: int,
+               alive: int) -> dict | None:
+    """How far below the world average a score could fall and still survive The Chop.
+
+    Every past gameweek here counts once. With only some of us left, the others still in are
+    treated as a random draw from the whole league, which has an exact answer (no simulation)."""
+    if alive < 2:
+        return None
+
+    def world(c) -> dict[int, int]:
+        return {r[0]: r[1] for r in c.execute("SELECT id, average_entry_score FROM gameweeks") if r[1]}
+
+    now = world(conn)
+    weeks: dict[tuple[str, int], list[int]] = defaultdict(list)
+    for rs in series.values():
+        for r in rs:
+            if r["event"] in now:
+                weeks["now", r["event"]].append(_net(r) - now[r["event"]])
+    seasons = 1
+    if prev_db and Path(prev_db).exists():
+        try:
+            old = sqlite3.connect(prev_db)
+            old.row_factory = sqlite3.Row
+            then, old_league = world(old), resolve_prev_league(old, league_id)
+            for r in old.execute("""
+                    SELECT mg.event, mg.points, mg.event_transfers_cost FROM manager_gameweeks mg
+                    JOIN managers m ON m.entry_id = mg.entry_id WHERE m.league_id = ?""", (old_league,)):
+                if r["event"] in then:
+                    weeks["then", r["event"]].append(_net(r) - then[r["event"]])
+            seasons = 2 if any(k[0] == "then" for k in weeks) else 1
+            old.close()
+        except sqlite3.Error:
+            pass
+    if len(weeks) < 10:
+        return None
+
+    def safe(level: int) -> float:
+        out = []
+        for scores in weeks.values():
+            draw = min(alive - 1, len(scores))
+            out.append(1 - math.comb(sum(v >= level for v in scores), draw) / math.comb(len(scores), draw))
+        return statistics.mean(out)
+
+    line = next((v for v in range(-60, 61) if safe(v) >= 0.9), None)
+    if line is None:
+        return None
+    lowest = [min(v) for v in weeks.values()]
+    bins: dict[int, int] = defaultdict(int)
+    for v in lowest:
+        bins[5 * math.floor(v / 5)] += 1
+    this = min(weeks["now", event]) if ("now", event) in weeks else None
+    say = lambda v: "the world average" if v == 0 else f"{abs(v)} {'above' if v > 0 else 'below'} it"
+    first = 5 * math.ceil(line / 5) + 5
+    return {"weeks": len(weeks), "seasons": seasons, "line": line, "alive": alive, "next": event + 1,
+            "line_text": "level with the world average" if line == 0 else
+                         f"{abs(line)} {'above' if line > 0 else 'below'} the world average",
+            "ladder": [{"text": say(v), "pct": round(100 * safe(v))} for v in range(first, first - 25, -5)],
+            "never": max(lowest) < 0,
+            "bins": [{"from": b, "to": b + 4, "n": bins.get(b, 0),
+                      "this": this is not None and b <= this < b + 5} for b in range(min(bins), max(bins) + 5, 5)]}
 
 
 def _fixing(conn, league_id: int, event: int) -> dict | None:
@@ -1904,8 +2138,9 @@ def _wrap(conn, squads, series, leaderboard, event: int, last: int, names: dict[
             cards.append(["The one that got away", k["pick"], f"{k['value']} points since you sold him in GW{k['sold_gw']}", False])
         b = before.get(row["entry_name"])
         if b:
-            d = b["delta"]
+            d = b["delta"] if b["fair"] is None else b["fair"]
             cards.append(["You v you last season", f"{d:+d} point{s_(abs(d))}",
+                          ("" if b["fair"] is None else "Allowing for higher scores all round. ") +
                           f"{_ordinal(b['this_rank'])} now, {_ordinal(b['last_rank'])} at this stage last season", False])
         out[e] = cards
     return {"title": "The Halfway Wrap" if event != last else "The Season Wrap", "cards": out}
@@ -2081,7 +2316,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         f"WHERE league_id = ?{active_clause(conn)}", (league_id,)
     ).fetchone()["c"]
     gw_avg = conn.execute(
-        "SELECT AVG(points) AS a FROM manager_gameweeks mg "
+        "SELECT AVG(mg.points - COALESCE(mg.event_transfers_cost, 0)) AS a FROM manager_gameweeks mg "
         "JOIN managers m ON m.entry_id = mg.entry_id "
         "WHERE m.league_id = ? AND mg.event = ?",
         (league_id, event),
@@ -2101,11 +2336,11 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     """, (league_id, event)))
 
     motw = _rows(conn.execute("""
-        SELECT m.entry_name, m.player_name, mg.points
+        SELECT m.entry_name, m.player_name, (mg.points - COALESCE(mg.event_transfers_cost, 0)) AS points
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event = ?
-        ORDER BY mg.points DESC LIMIT 3
+        ORDER BY 3 DESC LIMIT 3
     """, (league_id, event)))
 
     wheeler = _rows(conn.execute("""
@@ -2161,7 +2396,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
 
     hot_streak = _rows(conn.execute("""
         SELECT m.entry_id, m.entry_name, m.player_name,
-               SUM(mg.points) AS form_points
+               SUM(mg.points - COALESCE(mg.event_transfers_cost, 0)) AS form_points
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event BETWEEN ? AND ?
@@ -2171,7 +2406,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
 
     cold_streak = _rows(conn.execute("""
         SELECT m.entry_id, m.entry_name, m.player_name,
-               SUM(mg.points) AS form_points
+               SUM(mg.points - COALESCE(mg.event_transfers_cost, 0)) AS form_points
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event BETWEEN ? AND ?
@@ -2229,7 +2464,8 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # --- Enriched leaderboard ---
     leaderboard_raw = _rows(conn.execute("""
         SELECT m.entry_id, m.entry_name, m.player_name,
-               mg.points, mg.total_points, mg.overall_rank,
+               (mg.points - COALESCE(mg.event_transfers_cost, 0)) AS points, mg.points AS gross,
+               mg.total_points, mg.overall_rank,
                mg.event_transfers, mg.event_transfers_cost,
                mg.points_on_bench, mg.value
         FROM manager_gameweeks mg
@@ -2256,7 +2492,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # Form per manager (last 5 GWs)
     form_map = {}
     form_rows = _rows(conn.execute("""
-        SELECT m.entry_id, SUM(mg.points) AS form_points
+        SELECT m.entry_id, SUM(mg.points - COALESCE(mg.event_transfers_cost, 0)) AS form_points
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event BETWEEN ? AND ?
@@ -2534,26 +2770,37 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     for r in chip_gw_rows:
         chip_gw_map[r["entry_id"]] = r["chip"]
 
+    # The parts must add up to the score, so transfers show as the points this week's
+    # signings scored, not the gain on the players sold. FPL's points are before hits.
+    bought = {(e, el_in) for e, moves in _real_buys(
+        conn, [r["entry_id"] for r in leaderboard], event).items() for ev, el_in, _ in moves if ev == event}
+    signings: dict[int, int] = defaultdict(int)
+    for r in conn.execute("""
+            SELECT mp.entry_id, mp.element, COALESCE(pev.event_points, 0) AS pts
+            FROM manager_picks mp
+            JOIN managers m ON m.entry_id = mp.entry_id
+            LEFT JOIN v_player_event_points pev ON pev.element = mp.element AND pev.event = mp.event
+            WHERE m.league_id = ? AND mp.event = ? AND mp.multiplier > 0
+        """, (league_id, event)):
+        if (r["entry_id"], r["element"]) in bought:
+            signings[r["entry_id"]] += r["pts"]
     gw_breakdown = []
     for r in leaderboard:
         eid = r["entry_id"]
         hits = r["event_transfers_cost"] or 0
-        gross = r["points"] + hits
+        gross = r["gross"] or 0
         cap = captain_map.get(eid, {"name": "-", "points": 0, "raw": 0})
         cap_bonus = (cap["points"] or 0) - (cap["raw"] or 0)
-        tpnl = transfer_pnl_map.get(eid, 0)
-        chip = chip_gw_map.get(eid, "")
-        base = gross - cap_bonus
         gw_breakdown.append({
             "entry_name": r["entry_name"],
             "player_name": r["player_name"],
             "gross": gross,
-            "base": base,
+            "base": gross - cap_bonus - signings[eid],
             "captain_bonus": cap_bonus,
-            "transfer_net": tpnl,
+            "signings": signings[eid],
             "hits": hits,
-            "chip": chip,
-            "net": r["points"],
+            "chip": chip_gw_map.get(eid, ""),
+            "net": gross - hits,
         })
     gw_breakdown.sort(key=lambda r: r["net"], reverse=True)
 
@@ -2624,75 +2871,85 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             "SELECT COALESCE(SUM(pev.event_points), 0) AS p FROM manager_picks mp "
             "JOIN v_player_event_points pev "
             "  ON pev.element = mp.element AND pev.event = mp.event "
-            "WHERE mp.entry_id = ? AND mp.event = ? AND mp.multiplier > 0",
+            "WHERE mp.entry_id = ? AND mp.event = ? AND mp.multiplier > 0 AND mp.position <= 11",
             (entry_id, ev)).fetchone()["p"]
         cr = conn.execute(
             "SELECT captain_raw_points FROM v_captain_points "
             "WHERE entry_id = ? AND event = ?", (entry_id, ev)).fetchone()
         return xi + ((cr["captain_raw_points"] or 0) if cr else 0)
 
-    wc_maestro = []
-    wc_activations = [r for r in chip_rows if r["chip"] == "wildcard"]
-    for wc in wc_activations:
-        eid = wc["entry_id"]
-        wc_gw = wc["event"]
-        # Find pre-WC GW, skipping any Free Hit weeks (FH uses a temporary team)
-        pre_gw = wc_gw - 1
+    wc_weeks = {(r["entry_id"], r["event"]) for r in chip_rows if r["chip"] == "wildcard"}
+    everyone = [r["entry_id"] for r in leaderboard]
+
+    def _rebuild_gain(eid: int, start: int, end: int) -> list[dict] | None:
+        """What the teams a manager really fielded scored each week, against the eleven they
+        had just before ``start`` left untouched."""
+        pre_gw = start - 1
         while pre_gw >= 1 and pre_gw in fh_gws.get(eid, set()):
-            pre_gw -= 1
-        if pre_gw < 1:
-            continue
-
-        old_xi = conn.execute("""
+            pre_gw -= 1             # a Free Hit is a temporary team
+        old = [r[0] for r in conn.execute("""
             SELECT element FROM manager_picks
-            WHERE entry_id = ? AND event = ? AND multiplier > 0
-        """, (eid, pre_gw)).fetchall()
-        old_elements = [r[0] for r in old_xi]
-        if not old_elements:
-            continue
-
-        old_cap, old_vc = _team_cap_vc(eid, pre_gw)
-        window_end = min(wc_gw + 4, event)
-        total_old = 0
-        total_new = 0
-        counted = 0
-        gw_details = []
-
-        for gw in range(wc_gw, window_end + 1):
+            WHERE entry_id = ? AND event = ? AND multiplier > 0 AND position <= 11
+        """, (eid, pre_gw))] if pre_gw >= 1 else []
+        if not old:
+            return None
+        cap, vc = _team_cap_vc(eid, pre_gw)
+        weeks = []
+        for gw in range(start, end + 1):
             if gw in fh_gws.get(eid, set()):
                 continue  # Free Hit week fields a one-off team, not the WC squad
-            old_pts = _frozen_team_week(old_elements, old_cap, old_vc, gw)
-            new_pts = _actual_team_week(eid, gw)
-            total_old += old_pts
-            total_new += new_pts
-            counted += 1
-            gw_details.append({"gw": gw, "old_pts": old_pts, "new_pts": new_pts,
-                               "diff": new_pts - old_pts})
+            o, new = _frozen_team_week(old, cap, vc, gw), _actual_team_week(eid, gw)
+            weeks.append({"gw": gw, "old_pts": o, "new_pts": new, "diff": new - o})
+        return weeks or None
 
-        if counted == 0:
+    # An old eleven rots by itself: with nobody replaced, anyone's transfers and line-up
+    # changes beat it. So a Wildcard is judged by what it gained over the managers who didn't
+    # play one in the same weeks.
+    others_gain: dict[tuple[int, int], float | None] = {}
+
+    def _others(start: int, end: int) -> float | None:
+        if (start, end) not in others_gain:
+            gains = [sum(w["diff"] for w in weeks) for e in everyone
+                     if not any((e, gw) in wc_weeks or gw in fh_gws.get(e, set())
+                                for gw in range(start, end + 1))
+                     and (weeks := _rebuild_gain(e, start, end))]
+            others_gain[start, end] = statistics.mean(gains) if len(gains) >= 3 else None
+        return others_gain[start, end]
+
+    wc_maestro = []
+    for wc in (r for r in chip_rows if r["chip"] == "wildcard"):
+        eid, wc_gw = wc["entry_id"], wc["event"]
+        end = min(wc_gw + 4, event)
+        weeks = _rebuild_gain(eid, wc_gw, end)
+        if not weeks:
             continue
-        num_gws = counted
+        gain = sum(w["diff"] for w in weeks)
+        others = _others(wc_gw, end)
+        # a skipped Free Hit week makes the window shorter, so the yardstick shrinks with it
+        others = None if others is None else others * len(weeks) / (end - wc_gw + 1)
         wc_maestro.append({
             "entry_id": eid,
             "entry_name": wc["entry_name"],
             "player_name": wc["player_name"],
             "wc_gw": wc_gw,
-            "num_gws": num_gws,
-            "old_total": total_old,
-            "new_total": total_new,
-            "gain": total_new - total_old,
-            "avg_gain_per_gw": round((total_new - total_old) / num_gws, 1) if num_gws else 0,
-            "details": gw_details,
+            "num_gws": len(weeks),
+            "old_total": sum(w["old_pts"] for w in weeks),
+            "new_total": sum(w["new_pts"] for w in weeks),
+            "gain": gain,
+            "others": None if others is None else round(others),
+            "extra": gain if others is None else gain - round(others),
+            "avg_gain_per_gw": round(gain / len(weeks), 1),
+            "details": weeks,
         })
-    wc_maestro.sort(key=lambda r: r["gain"], reverse=True)
+    wc_maestro.sort(key=lambda r: r["extra"], reverse=True)
 
     # WC gain lookup for chip value computation
     wc_gain_lookup: dict[tuple[int, int], int] = {}
     for wm in wc_maestro:
-        wc_gain_lookup[(wm["entry_id"], wm["wc_gw"])] = wm["gain"]
+        wc_gain_lookup[(wm["entry_id"], wm["wc_gw"])] = wm["extra"]
 
     # --- Compute actual chip values ---
-    # WC: 5-GW gain over old team (from wc_maestro)
+    # WC: 5-GW gain over the old team, less what the others gained (from wc_maestro)
     # BB: bench player points that GW
     # FH: GW points minus what previous week's team would have scored
     # TC: extra captain multiplier (1× raw captain pts, i.e. 3× − 2× = 1×)
@@ -2803,7 +3060,8 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # --- Season Progression per Manager (for filterable table) ---
     season_table = _rows(conn.execute("""
         SELECT m.entry_id, m.entry_name, m.player_name,
-               mg.event, mg.points, mg.total_points, mg.overall_rank
+               mg.event, (mg.points - COALESCE(mg.event_transfers_cost, 0)) AS points,
+               mg.total_points, mg.overall_rank
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event <= ?
@@ -2892,7 +3150,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
 
     # --- Scout Report (Phase 9) ---
     scout_gw = _rows(conn.execute("""
-        SELECT p.web_name, t.short_name AS team, p.element_type,
+        SELECT pev.element, p.web_name, t.short_name AS team, p.element_type,
                pev.event_points, pev.xg, pev.xa, pev.xgi, pev.xgc,
                pev.minutes, pev.goals, pev.assists, pev.bonus,
                pev.saves, pev.penalties_saved, pev.penalties_missed,
@@ -2916,6 +3174,12 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         ), 1)
         row["diff"] = round(row["event_points"] - row["xpts"], 1)
 
+    ours = {r["element"]: r["n"] for r in conn.execute("""
+        SELECT mp.element, COUNT(*) AS n FROM manager_picks mp
+        JOIN managers m ON m.entry_id = mp.entry_id
+        WHERE m.league_id = ? AND mp.event = ? AND mp.multiplier > 0
+        GROUP BY mp.element""", (league_id, event))}
+    scout_gw = [{**row, "ours": ours[row["element"]]} for row in scout_gw if row["element"] in ours]
     scout_over = sorted(scout_gw, key=lambda r: r["diff"], reverse=True)[:5]
     scout_under = sorted(scout_gw, key=lambda r: r["diff"])[:5]
 
@@ -2993,14 +3257,18 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         r["total_actual"] = round(r["total_actual"])
         r["diff"] = round(r["total_actual"] - r["total_xpts"], 1)
 
-    # Luckiest and unluckiest
+    # Luckiest and unluckiest. Nearly everyone beats this formula, so luck is the distance
+    # from the league's average, not from zero.
+    usual = statistics.mean(r["diff"] for r in xpts_leaderboard) if xpts_leaderboard else 0.0
+    for r in xpts_leaderboard:
+        r["luck"] = round(r["diff"] - usual, 1)
     xpts_by_luck = sorted(xpts_leaderboard, key=lambda r: r["diff"], reverse=True)
     luckiest = xpts_by_luck[:3] if xpts_by_luck else []
-    unluckiest = xpts_by_luck[-3:] if len(xpts_by_luck) >= 3 else xpts_by_luck
+    unluckiest = xpts_by_luck[:-4:-1]
 
     # Last 5 GW points per manager (for sparklines)
     sparkline_rows = _rows(conn.execute("""
-        SELECT mg.entry_id, mg.event, mg.points
+        SELECT mg.entry_id, mg.event, (mg.points - COALESCE(mg.event_transfers_cost, 0)) AS points
         FROM manager_gameweeks mg
         JOIN managers m ON m.entry_id = mg.entry_id
         WHERE m.league_id = ? AND mg.event BETWEEN ? AND ?
@@ -3039,16 +3307,20 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
 
     gw_points_by_event: dict[int, list[int]] = defaultdict(list)
     for r in mg_rows:
-        gw_points_by_event[r["event"]].append(r["points"] or 0)
+        gw_points_by_event[r["event"]].append(_net(r))
     league_gw_avg = {ev: sum(v) / len(v) for ev, v in gw_points_by_event.items() if v}
 
-    # Season gross transfer P&L per manager (for "did the hits pay?")
+    # Season gross transfer P&L per manager (for "did the hits pay?"). Wildcard and Free Hit
+    # weeks are rebuilds, so they stay out, as they do in the transfer count beside it.
     season_pnl: dict[int, int] = {}
     for r in _rows(conn.execute("""
         SELECT tp.entry_id, SUM(tp.gross_pnl) AS gross
         FROM v_transfer_pnl tp
         JOIN managers m ON m.entry_id = tp.entry_id
         WHERE m.league_id = ? AND tp.event <= ?
+          AND NOT EXISTS (SELECT 1 FROM manager_chips mc
+                          WHERE mc.entry_id = tp.entry_id AND mc.event = tp.event
+                            AND mc.chip IN ('wildcard', 'freehit'))
         GROUP BY tp.entry_id
     """, (league_id, event))):
         season_pnl[r["entry_id"]] = r["gross"] or 0
@@ -3056,12 +3328,12 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # --- Consistency table + reliability/volatility/best/worst awards ---
     consistency = []
     for eid, rows in series.items():
-        pts = [r["points"] or 0 for r in rows]
+        pts = [_net(r) for r in rows]
         if not pts:
             continue
         n = _name(eid)
         above = sum(1 for r in rows
-                    if (r["points"] or 0) > league_gw_avg.get(r["event"], 0))
+                    if _net(r) > league_gw_avg.get(r["event"], 0))
         consistency.append({
             "entry_id": eid, "entry_name": n[0], "player_name": n[1],
             "gws": len(pts), "avg": round(sum(pts) / len(pts), 1),
@@ -3164,7 +3436,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # --- Head-to-Head (every manager vs every other on weekly points) ---
     pts_by_eid_ev: dict[int, dict[int, int]] = defaultdict(dict)
     for r in mg_rows:
-        pts_by_eid_ev[r["entry_id"]][r["event"]] = r["points"] or 0
+        pts_by_eid_ev[r["entry_id"]][r["event"]] = _net(r)
     eids = list(series.keys())
     h2h_records: dict[int, dict[int, tuple]] = {}
     for a in eids:
@@ -3404,17 +3676,18 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     park_the_bus = park_bus_table[:3]
     has_defcon = any(r["value"] for r in park_bus_table) or bool(defcon_leaders)
 
+    # Average over every week so far: weeks when nobody owned him have no row but count as 0.
     # --- Around the league: darling, the one that got away, filthiest ---
     league_darling = _rows(conn.execute("""
         SELECT p.web_name, t.short_name AS team,
-               ROUND(AVG(own.owners) * 100.0 / ?, 0) AS avg_pct
+               ROUND(SUM(own.owners) * 100.0 / ? / ?, 0) AS avg_pct
         FROM v_ownership_event own
         JOIN players p ON p.id = own.element
         JOIN teams t ON t.id = p.team_id
         WHERE own.event <= ?
         GROUP BY own.element
-        ORDER BY AVG(own.owners) DESC LIMIT 5
-    """, (mgr_count or 1, event)))
+        ORDER BY SUM(own.owners) DESC LIMIT 5
+    """, (mgr_count or 1, event, event)))
 
     got_away = _rows(conn.execute(f"""
         SELECT p.web_name, t.short_name AS team, p.element_type,
@@ -3496,19 +3769,29 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     show_crystal = bool(next_gw) and event == max_event and bool(has_ep)
     crystal_ball = []
     if show_crystal:
+        # Chips aren't replayed: the eleven and a normal captain only, and a manager on a
+        # Free Hit goes back to the team from the week before.
+        proj: dict[int, float] = defaultdict(float)
+        armband: dict[int, str] = {}
         for r in _rows(conn.execute("""
-            SELECT mp.entry_id, SUM(COALESCE(p.ep_next, 0) * mp.multiplier) AS proj
+            SELECT mp.entry_id, p.web_name, MIN(mp.multiplier, 2) AS times,
+                   COALESCE(p.ep_next, 0) AS ep
             FROM manager_picks mp
             JOIN managers m ON m.entry_id = mp.entry_id
             JOIN players p ON p.id = mp.element
-            WHERE m.league_id = ? AND mp.event = ? AND mp.multiplier > 0
-            GROUP BY mp.entry_id
-        """, (league_id, event))):
-            n = _name(r["entry_id"])
+            LEFT JOIN manager_chips fh
+              ON fh.entry_id = mp.entry_id AND fh.event = ? AND fh.chip = 'freehit'
+            WHERE m.league_id = ? AND mp.multiplier > 0 AND mp.position <= 11
+              AND mp.event = CASE WHEN fh.event IS NULL THEN ? ELSE ? END
+        """, (event, league_id, event, event - 1))):
+            proj[r["entry_id"]] += r["ep"] * r["times"]
+            if r["times"] == 2:
+                armband[r["entry_id"]] = r["web_name"]
+        for eid, pts in proj.items():
+            n = _name(eid)
             crystal_ball.append({
                 "entry_name": n[0], "player_name": n[1],
-                "proj": round(r["proj"] or 0, 1),
-                "captain_name": captain_map.get(r["entry_id"], {"name": "-"})["name"],
+                "proj": round(pts, 1), "captain_name": armband.get(eid, "-"),
             })
         crystal_ball.sort(key=lambda r: r["proj"], reverse=True)
 
@@ -3554,7 +3837,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     half_season = max(1, event // 2)
     emperors = _rows(conn.execute("""
         SELECT p.web_name, t.short_name AS team, p.element_type,
-               ROUND(AVG(own.owners) * 100.0 / ?, 0) AS avg_pct,
+               ROUND(SUM(own.owners) * 100.0 / ? / ?, 0) AS avg_pct,
                COALESCE(SUM(pev.event_points), 0) AS pts,
                COALESCE(SUM(pev.minutes), 0) AS minutes
         FROM v_ownership_event own
@@ -3564,9 +3847,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
           ON pev.element = own.element AND pev.event = own.event
         WHERE own.event <= ?
         GROUP BY own.element
-        HAVING AVG(own.owners) >= ? AND COUNT(*) >= ?
+        HAVING SUM(own.owners) * 1.0 / ? >= ? AND COUNT(*) >= ?
         ORDER BY pts ASC LIMIT 5
-    """, (mgr_count or 1, event, max(2, 0.2 * (mgr_count or 1)), half_season)))
+    """, (mgr_count or 1, event, event, event, max(2, 0.2 * (mgr_count or 1)), half_season)))
     for r in emperors:
         r["pos"] = POS_LABEL.get(r["element_type"], "?")
 
@@ -3576,7 +3859,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # but standing pat doesn't replay the chip.
     sliding_doors = []
     if event > 1:
-        actual_this = {r["entry_id"]: (r["points"] or 0) for r in leaderboard_raw}
+        # ... and neither side gets the points a chip added this week. Hits do come off.
+        actual_this = {r["entry_id"]: _actual_team_week(r["entry_id"], event)
+                       - (r["event_transfers_cost"] or 0) for r in leaderboard_raw}
         for r in _rows(conn.execute("""
             SELECT mp.entry_id,
                    SUM(COALESCE(pev.event_points, 0) * MIN(mp.multiplier, 2)) AS standpat
@@ -3584,10 +3869,12 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             JOIN managers m ON m.entry_id = mp.entry_id
             LEFT JOIN v_player_event_points pev
               ON pev.element = mp.element AND pev.event = ?
-            WHERE m.league_id = ? AND mp.event = ? AND mp.multiplier > 0
-              AND mp.position <= 11
+            LEFT JOIN manager_chips fh
+              ON fh.entry_id = mp.entry_id AND fh.event = ? AND fh.chip = 'freehit'
+            WHERE m.league_id = ? AND mp.multiplier > 0 AND mp.position <= 11
+              AND mp.event = CASE WHEN fh.event IS NULL THEN ? ELSE ? END
             GROUP BY mp.entry_id
-        """, (event, league_id, event - 1))):
+        """, (event, event - 1, league_id, event - 1, event - 2))):
             eid = r["entry_id"]
             n = _name(eid)
             sp = r["standpat"] or 0
@@ -3598,16 +3885,17 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         sliding_doors.sort(key=lambda r: r["diff"], reverse=True)
 
     # --- What If You'd Done Nothing: GW1 XI held all season ---
+    # A chip played in GW1 isn't replayed: the eleven and a normal captain only.
     actual_total = {eid: (rows[-1]["total_points"] or 0) for eid, rows in series.items()}
     donothing = []
     for r in _rows(conn.execute("""
         SELECT mp.entry_id,
-               SUM(COALESCE(pev.event_points, 0) * mp.multiplier) AS pts
+               SUM(COALESCE(pev.event_points, 0) * MIN(mp.multiplier, 2)) AS pts
         FROM manager_picks mp
         JOIN managers m ON m.entry_id = mp.entry_id
         LEFT JOIN v_player_event_points pev
           ON pev.element = mp.element AND pev.event <= ?
-        WHERE m.league_id = ? AND mp.event = 1 AND mp.multiplier > 0
+        WHERE m.league_id = ? AND mp.event = 1 AND mp.multiplier > 0 AND mp.position <= 11
         GROUP BY mp.entry_id
     """, (event, league_id))):
         eid = r["entry_id"]
@@ -3686,6 +3974,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     show_title_odds = TITLE_ODDS_FROM_GW <= event < season_gws
     drop: dict[int, float] = {}
     title_calls: list[dict] = []
+    finish, now = None, {}
     if show_title_odds:
         record = _past_records(conn, [r["entry_id"] for r in leaderboard])
 
@@ -3707,9 +3996,10 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                 down = _title_odds({e: -t for e, t in totals.items()}, ev, season_gws - ev,
                                    {e: -v for e, v in losses.items()}, {e: -v for e, v in record.items()})
                 drop.update({e: o["top3"] for e, o in down.items()})
-            return _title_odds(totals, ev, season_gws - ev, losses, record, first)
+            return _title_odds(totals, ev, season_gws - ev, losses, record, first, places=ev == event)
 
         now, before = odds_after(event), odds_after(event - 1)
+        finish = _finish(now, drop, leaderboard)
         title_calls = _title_calls(conn, league_id, event, leaderboard, odds_inputs,
                                    lambda ev: season_gws - ev)
         for r in leaderboard:
@@ -3730,6 +4020,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         FROM manager_picks mp
         JOIN managers m ON m.entry_id = mp.entry_id
         WHERE m.league_id = ? AND mp.event <= ? AND mp.multiplier > 0
+          AND mp.position <= 11
     """, (league_id, event))):
         xi_sets[r["entry_id"]].setdefault(r["event"], set()).add(r["element"])
     doppel = []
@@ -3745,6 +4036,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                            "overlap": round(overlap / (len(common) * 11) * 100, 1)})
     doppelgangers = sorted(doppel, key=lambda r: r["overlap"], reverse=True)[:5]
     face_off = _face_off(conn, event, manager_names)
+    if face_off and now:    # chance that the first of each pair finishes the season above the other
+        face_off["above"] = {f"{a}-{b}": round(50 * math.erfc(now[b]["z"] - now[a]["z"]))
+                             for a in now for b in now if a < b}
     you_v_field = _you_v_field(conn, event, manager_names)
 
     # --- Head-to-Head Bullies: most lopsided rivalries ---
@@ -4227,7 +4521,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         lk = luckiest[0]
         if (lk.get("diff") or 0) > 0:
             nerd.append(
-                f"The xPts model maintains that {_b(lk['entry_name'])} is the league's luckiest manager, running {_b('+%.0f' % lk['diff'])} above expected. Regression is patient.")
+                f"The xPts model maintains that {_b(lk['entry_name'])} is the league's luckiest manager, {_b('%.0f' % lk['luck'])} points luckier than the average of us. Regression is patient.")
 
     narrative = [p for p in (
         {"label": "The Disgraces", "color": "var(--red)", "html": " ".join(disgraces)},
@@ -4313,9 +4607,10 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         if dv >= 6:
             facts["defcon_high"] = {"team": _name(de)[0], "manager": _name(de)[1],
                                     "defcon_points": dv}
-    if event >= 5 and luckiest and (luckiest[0].get("diff") or 0) > 0:
+    if event >= 5 and luckiest and (luckiest[0].get("luck") or 0) > 0:
         facts["luckiest_manager"] = {
-            "team": luckiest[0]["entry_name"], "xpts_overperformance": luckiest[0]["diff"]}
+            "team": luckiest[0]["entry_name"], "xpts_overperformance": luckiest[0]["diff"],
+            "above_league_average_luck": luckiest[0]["luck"]}
 
     # --- Season state: standings, title race, momentum, running storylines ---
     # The context that lets a narrator keep a thread going week to week.
@@ -4407,6 +4702,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     last_season = None
     prev = _prev_season_stats(prev_db, league_id, event) if prev_db else None
     if prev:
+        # Some seasons simply score more, so a fair comparison takes that off everyone.
+        world = _world_total(conn, event)
+        rise = world - prev["world"] if world and prev["world"] else None
         rows = []
         for r in leaderboard:
             pe = (prev["totals"].get(f"id:{r['entry_id']}")
@@ -4416,17 +4714,21 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                     "team": r["entry_name"], "manager": r["player_name"],
                     "this_total": r["total_points"], "last_total": pe["total"],
                     "delta": (r["total_points"] or 0) - (pe["total"] or 0),
+                    "fair": None if rise is None else (r["total_points"] or 0) - (pe["total"] or 0) - rise,
                     "this_rank": r["pos"], "last_rank": pe["rank"]})
         last_season = {
             "league_avg_now": round(gw_avg, 1) if gw_avg is not None else None,
             "league_avg_last": prev["league_avg"],
             "leader_last": prev["leader"],
             "managers": rows,
+            "rise": rise,
+            "ahead": sum((r["fair"] or 0) > 0 for r in rows),
         }
         if "season" in facts:
             facts["season"]["last_year"] = {
                 "league_avg_last": prev["league_avg"],
                 "leader_last": prev["leader"],
+                "world_average_rise": rise,     # "fair" has this taken off; quote that one
                 "biggest_improvers": sorted(rows, key=lambda r: r["delta"], reverse=True)[:3],
                 "biggest_decliners": sorted(rows, key=lambda r: r["delta"])[:3],
             }
@@ -4480,6 +4782,10 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         "perfect": {r["entry_name"]: r for r in perfect_you},
         "kept": kept_by_team}, blanks)
 
+    chop = _chop(active, leaderboard, event, season_gws) if season == CHOP_SEASON else None
+    if chop and event < season_gws:
+        chop["safe"] = _safe_line(conn, prev_db, league_id, active, event, chop["standing"])
+
     return {
         "me": me,
         "who_had": _who_had(conn, league_id, event, leaderboard),
@@ -4498,7 +4804,9 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         "stand": stand,
         "weekend": weekend,
         "form_book": _form_book(active, leaderboard, event),
-        "chop": _chop(active, leaderboard, event, season_gws) if season == CHOP_SEASON else None,
+        "chop": chop,
+        "finish": finish,
+        "split": _split(conn, league_id, event, leaderboard),
         "race": race,
         "multiverse": multiverse,
         "chips_left": chips_left,
