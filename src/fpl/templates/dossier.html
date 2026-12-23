@@ -153,12 +153,47 @@
 </div>
 {% endmacro %}
 
+{# Two or more views of the same thing in one spot. Every view stays in the page; the
+   buttons only choose which one shows. #}
+{% macro view_tabs(tabs, label) %}
+<div class="vt-tabs" role="group" aria-label="{{ label }}">
+  {% for key, text in tabs %}<button type="button" class="vt-tab" data-view="{{ key }}">{{ text }}</button>{% endfor %}
+</div>
+{% endmacro %}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Dossier &mdash; {{ league_name }} GW{{ event }}</title>
+<meta name="robots" content="noindex, nofollow">
+{% if share %}
+<meta name="description" content="{{ share.description }}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="The Dossier">
+<meta property="og:title" content="The Dossier: Gameweek {{ event }}">
+<meta property="og:description" content="{{ share.description }}">
+<meta property="og:url" content="{{ share.url }}">
+{% if share.image %}
+<meta property="og:image" content="{{ share.image }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Gameweek {{ event }}: {{ share.headline }}">
+<meta name="twitter:card" content="summary_large_image">
+{% endif %}
+{% endif %}
+<script>
+  /* Before anything is drawn: mark that scripts run, and apply a saved theme. */
+  (function (d) {
+    d.classList.add('js');
+    try {
+      var t = localStorage.getItem('fpl-theme') || (localStorage.getItem('fpl-dark') === '1' ? 'dark' : '');
+      if (t) d.setAttribute('data-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
 <style>
   :root {
     /* Without this browsers "helpfully" auto-darken a light-only page and
@@ -183,9 +218,11 @@
     --row-alt: #f8f9fb;
     --bg: #f4f5f7;
     --card: #fff;
+    --base: #7f8c9b;      /* the plain part of a stacked bar; reads on light and dark */
+    --line-1: #2f7ed8; --line-2: #d9822b; --line-3: #1a9c86; --line-you: #d6336c;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --green: #4cc98a;
       --green-soft: rgba(76,201,138,0.14);
       --red: #e2705f;
@@ -199,6 +236,22 @@
       --card: #1b242f;
     }
   }
+  /* The button's choice wins over the phone's or computer's setting. */
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --green: #4cc98a;
+    --green-soft: rgba(76,201,138,0.14);
+    --red: #e2705f;
+    --red-soft: rgba(226,112,95,0.14);
+    --text: #d6dee7;
+    --strong: #eaf2fa;
+    --muted: #8b97a5;
+    --border: #2b3947;
+    --row-alt: #1a232e;
+    --bg: #131a22;
+    --card: #1b242f;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
@@ -210,16 +263,28 @@
   .nav {
     position: sticky; top: 0; z-index: 100;
     background: var(--slate); padding: 0 24px;
-    display: flex; align-items: center; gap: 20px; height: 44px;
+    display: flex; align-items: center; gap: 14px; min-height: 44px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
   }
   .nav-brand { font-weight: 900; font-style: italic; font-size: 15px; color: #fff; text-decoration: none; }
   .nav-brand span { color: var(--accent); }
   .nav a { color: rgba(255,255,255,0.65); text-decoration: none; font-size: 12px; font-weight: 500; transition: color .15s; }
   .nav a:hover { color: var(--accent); }
-  .nav-links { display: contents; }
+  /* Two dozen links don't fit a bar at any normal width, so they live behind the button. */
+  .nav-links { display: none; position: absolute; left: 0; right: 0; top: 100%;
+    background: var(--slate); padding: 8px 20px 14px; box-shadow: 0 8px 16px rgba(0,0,0,0.25);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 14px;
+    max-height: calc(100vh - 60px); overflow-y: auto; }
+  .nav.open .nav-links { display: grid; }
+  .nav-links a { min-height: 40px; display: flex; align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .nav-toggle { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; order: -1;
+    background: none; border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; color: #fff;
+    font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
+  .nav-toggle:focus-visible, .vt-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .nav-tools { display: contents; }
   .nav-picker { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .nav-picker[hidden] { display: none; }
   .nav-picker select {
     background: rgba(255,255,255,0.08); color: #fff;
     border: 1px solid rgba(255,255,255,0.2); border-radius: 4px;
@@ -256,7 +321,8 @@
     font-size: clamp(18px, 2.5vw, 28px); font-weight: 400; font-style: italic;
     color: var(--accent); margin-bottom: 40px; position: relative;
   }
-  .cover-meta { display: inline-block; text-align: left; position: relative; font-family: "SF Mono", "Consolas", "Menlo", monospace; }
+  .cover-meta { display: inline-table; width: auto; text-align: left; position: relative; font-family: "SF Mono", "Consolas", "Menlo", monospace; }
+  .cover-meta tr, .cover-meta tr:hover { background: none !important; }  /* no table stripes here */
   .cover-meta td { padding: 5px 18px; font-size: 15px; }
   .cover-meta td:first-child { color: rgba(255,255,255,0.45); }
   .cover-meta td:last-child { color: #fff; font-weight: 600; }
@@ -287,7 +353,7 @@
   .shame-hdr .hdr-title { font-size: 28px; font-weight: 700; font-style: italic; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.3); }
   .shame-hdr .hdr-sub { font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 4px; }
 
-  .section { padding: 28px 0; }
+  .section { padding: 28px 0; scroll-margin-top: 48px; }
 
   /* ============ BENCHMARK (league-specific running joke) ============ */
   .bench-hdr {
@@ -401,7 +467,7 @@
     font-size: 9px; padding: 5px 8px;
     border-left: 1px solid rgba(255,255,255,0.08);
   }
-  tbody td { padding: 6px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+  tbody td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody td.ctr { text-align: center; }
   /* The leaderboard has the most columns; tighter cells keep them all on a laptop screen. */
@@ -431,7 +497,7 @@
 
   .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 16px; }
   .stat-box-hdr { background: var(--slate); color: #fff; padding: 8px 14px; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
   .stat-row:last-child { border-bottom: none; }
   .stat-label { color: var(--muted); }
   .stat-val { font-weight: 700; }
@@ -537,24 +603,123 @@
   .pill .pill-main { font-size: 15px; font-weight: 700; color: var(--strong); }
   .pill .pill-sub { font-size: 11px; color: var(--muted); }
 
+  /* ==================== VIEW TOGGLES ==================== */
+  .vt-tabs { display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .js .vt-tabs { display: flex; }
+  .vt-tab { min-height: 34px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 17px; background: var(--card); color: var(--text); }
+  .vt-tab[aria-pressed="true"] { background: var(--slate); border-color: var(--slate); color: #fff; }
+  .js .vt-pane:not(.on) { display: none; }
+
+  /* ==================== TITLE RACE CHART ==================== */
+  .race-pick { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--strong); }
+  .race-pick select { min-height: 34px; padding: 4px 8px; font-size: 13px; border: 1px solid var(--border);
+    border-radius: 3px; background: var(--card); color: var(--text); max-width: 230px; }
+  .race { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 10px 8px 4px; }
+  .race svg { display: block; width: 100%; height: auto; font-family: inherit; }
+  .race text { fill: var(--muted); font-size: 11px; }
+  .race .grid { stroke: var(--border); stroke-width: 1; }
+  .race .crowd { fill: none; stroke: var(--muted); stroke-opacity: .32; stroke-width: 1.2; }
+  .race .star { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+  .race .you { stroke-width: 3.6; }
+  .race .hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+  .race text.name { font-size: 12px; font-weight: 700; }
+
+  .race-key { display: flex; justify-content: space-between; }
+
+  /* ==================== THAT'S ME ==================== */
+  .me-bar { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 0; padding: 10px 14px;
+    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--line-you); border-radius: 3px;
+    font-size: 13px; font-weight: 700; color: var(--strong); }
+  .js .me-bar { display: flex; }
+  .me-bar select { flex: 1; min-width: 170px; max-width: 320px; min-height: 38px; padding: 4px 8px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 3px; background: var(--card); color: var(--text); }
+  .me-card { margin-top: 10px; padding: 14px 16px; background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid var(--line-you); border-radius: 3px; }
+  .me-card h3 { font-size: 19px; line-height: 1.2; color: var(--strong); }
+  .me-nums { display: flex; gap: 22px; margin: 10px 0; }
+  .me-nums b { display: block; font-size: 24px; line-height: 1.1; color: var(--strong); }
+  .me-nums span, .me-card dt { font-size: 11px; color: var(--muted); }
+  .me-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; }
+  .me-card dt { padding-top: 2px; }
+  .me-card dd { font-size: 13px; }
+  .me-strip { font-size: 15px; letter-spacing: 1px; line-height: 1.5; overflow-wrap: anywhere; }
+  .me-card .vt-tab { margin: 10px 6px 0 0; }
+  tr.me > td { box-shadow: inset 0 0 0 200px rgba(214,51,108,0.13); }
+  tr.me > td:first-child { box-shadow: inset 3px 0 0 var(--line-you), inset 0 0 0 200px rgba(214,51,108,0.13); }
+  .bar-row.me .bar-label, .fb-row.me .fb-name, .runner-row.me .runner-info { color: var(--line-you); font-weight: 800; }
+
+  /* ==================== WHERE YOU STAND ==================== */
+  .strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; }
+  .strip-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--strong); }
+  .strip-top span:last-child { color: var(--line-you); }
+  .strip-top.none span:last-child { color: var(--muted); font-weight: 400; }
+  .strips svg { display: block; width: 100%; height: 40px; }
+  .strips text { font-size: 11px; fill: var(--muted); }
+
+  /* ==================== FORM BOOK ==================== */
+  .fb-row, .fb-head { display: grid; grid-template-columns: 170px 1fr; gap: 8px; align-items: center; margin-bottom: 2px; }
+  .fb-name { font-size: 12px; font-weight: 700; color: var(--strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fb-cells { display: grid; grid-template-columns: repeat(var(--fb-wide), 1fr); gap: 2px; }
+  .fb-cells i { font-style: normal; height: 24px; line-height: 24px; text-align: center; font-size: 11px; border-radius: 2px;
+    background: var(--row-alt); color: var(--text); overflow: hidden; }
+  .fb-head i { height: 16px; line-height: 16px; background: none; font-size: 10px; color: var(--muted); }
+  .fb-cells .m { font-size: 12px; }
+  @media (max-width: 768px) {
+    .fb-row, .fb-head { grid-template-columns: 92px 1fr; gap: 6px; }
+    .fb-name { font-size: 11px; }
+    .fb-cells { grid-template-columns: repeat(var(--fb-narrow), 1fr); }
+    .fb-cells .p { display: none; }
+  }
+
+  /* ==================== WEEKEND + THE CHOP ==================== */
+  .wk-story { list-style: none; margin: 10px 0 18px; }
+  .wk-story li { display: flex; gap: 10px; padding: 5px 0; font-size: 12px; border-top: 1px solid var(--border); }
+  .wk-story li span { flex: 0 0 66px; color: var(--muted); }
+  .wk-story li.lead { font-weight: 700; color: var(--strong); }
+  .wk-table th, .wk-table td { text-align: center; }
+  .wk-table th:first-child, .wk-table td:first-child { text-align: left; }
+  tr.chopped td { background: var(--red-soft); color: var(--red); font-weight: 700; border-bottom: 3px solid var(--red); }
+
+  /* ==================== MULTIVERSE + CHIPS LEFT ==================== */
+  .mv td.v { text-align: center; font-variant-numeric: tabular-nums; }
+  .mv th { text-align: center; }
+  .mv th:nth-child(2), .chips-left th:nth-child(1) { text-align: left; }
+  .chips-left th, .chips-left td { text-align: center; }
+  .chips-left td:first-child { text-align: left; }
+  .chip-todo { display: inline-block; min-width: 40px; padding: 2px 6px; border-radius: 3px; color: #fff;
+    font-size: 10px; font-weight: 800; letter-spacing: .03em; }
+  .key { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+
+  /* ==================== PHONE LEADERBOARD ==================== */
+  .lb-phone { display: none; margin-bottom: 20px; }
+  .js .lb-phone td.c, .js .lb-phone th.c { display: none; }
+  .js .lb-phone[data-show="title"] .c-title, .js .lb-phone[data-show="week"] .c-week,
+  .js .lb-phone[data-show="moves"] .c-moves, .js .lb-phone[data-show="captain"] .c-captain,
+  .js .lb-phone[data-show="world"] .c-world { display: table-cell; }
+  .lb-phone .mgr { display: block; font-size: 10px; font-weight: 400; color: var(--muted); }
+  @media (max-width: 768px) {
+    .js .lb-phone { display: block; }
+    .js .lb-phone:not([data-show="full"]) ~ .lb-full { display: none; }
+    .js .lb-phone[data-show="full"] .lb-small { display: none; }
+    .js .lb-phone[data-show="full"] ~ .lb-full { display: block; }
+  }
+
   /* ==================== MOBILE ==================== */
   @media (max-width: 600px) {
     .wrap { padding: 0 6px; }
 
-    /* --- Nav: hamburger toggle --- */
-    .nav { flex-wrap: wrap; padding: 6px 10px; gap: 0; justify-content: space-between; }
+    /* --- Nav --- */
+    .nav { flex-wrap: wrap; padding: 5px 8px; gap: 6px; }
     .nav-brand { font-size: 13px; margin-right: auto; }
-    .nav-toggle { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px;
-      background: none; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; color: #fff;
-      font-size: 18px; cursor: pointer; order: 2; }
-    .nav-links { display: none; width: 100%; order: 3; flex-direction: column; gap: 0;
-      padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 6px; }
-    .nav-links.open { display: flex; }
-    .nav-links a { font-size: 12px; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.06);
-      min-height: 44px; display: flex; align-items: center; }
-    .nav-tools { display: flex; align-items: center; gap: 6px; order: 2; }
-    .nav-picker { order: 1; margin-left: 0; margin-right: 8px; }
-    .nav-picker select { font-size: 11px; padding: 4px 5px; }
+    .nav-toggle { width: 38px; height: 38px; padding: 0; justify-content: center; }
+    .nav-toggle .txt { display: none; }
+    .nav-picker { margin-left: 0; gap: 4px; }
+    .nav-picker select { font-size: 11px; padding: 6px 2px; }
+    .nav-links { grid-template-columns: 1fr 1fr; padding: 4px 12px 12px; }
+    .nav-links a { font-size: 13px; min-height: 44px; }
+    .nav-search { display: none; order: 9; width: 100% !important; font-size: 16px !important; }
+    .nav.open .nav-search { display: block; }
 
     /* --- Cover --- */
     .cover { padding: 60px 12px 50px; }
@@ -602,9 +767,11 @@
     /* --- Chart containers --- */
     .chart-container { min-height: 250px; }
 
-    /* --- Hide xPts bar chart on mobile (table below has same info) --- */
-    #xpts-bars { display: none !important; }
+    /* --- 23 names don't fit a scatter on a phone, so the chart view is the bars --- */
+    #xpts-bars { display: block !important; }
     #xpts-bars + .chart-container { display: none !important; }
+    .vt-tab { min-height: 38px; padding: 5px 11px; }
+    .mv td.bold { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* --- Stat rows --- */
     .stat-row { flex-wrap: wrap; gap: 2px; }
@@ -624,9 +791,6 @@
     /* --- Chip table scroll hint --- */
     .chip-used { font-size: 9px; padding: 1px 5px; }
   }
-
-  /* Hamburger hidden on desktop */
-  .nav-toggle { display: none; }
 
   /* ==================== PRINT ==================== */
   @media print {
@@ -650,10 +814,12 @@
 <nav class="nav">
   <a class="nav-brand" href="#">THE <span>DOSSIER</span></a>
   <div class="nav-links">
+    <a href="#me">You</a>
     <a href="#story">Story</a>
     <a href="#fame">Fame</a>
     <a href="#shame">Shame</a>
     <a href="#leaderboard">Table</a>
+    {% if chop %}<a href="#chop">The Chop</a>{% endif %}
     <a href="#review">Review</a>
     <a href="#transfers">Transfers</a>
     <a href="#captains">Captains</a>
@@ -680,7 +846,7 @@
     <select id="gw-select" aria-label="Gameweek"></select>
   </div>
   <div class="nav-tools"></div>
-  <button class="nav-toggle" aria-label="Menu">&#9776;</button>
+  <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false"><span class="ico">&#9776;</span><span class="txt">Menu</span></button>
 </nav>
 <script>
   window.__DOSSIER = {season: {{ season|tojson }}, gw: {{ event|tojson }}};
@@ -707,6 +873,15 @@
 </div>
 
 <div class="wrap">
+
+{# ==================== THAT'S ME ==================== #}
+<div id="me" style="scroll-margin-top:56px;">
+  <div class="me-bar"><label for="me-who">Who are you?</label>
+    <select id="me-who"><option value="">Pick your team</option>
+      {% for m in race.managers|sort(attribute="name") %}<option value="{{ m.id }}">{{ m.name }} ({{ m.manager }})</option>{% endfor %}
+    </select></div>
+  <div class="me-card" id="me-card" hidden></div>
+</div>
 
 {# ==================== THE WEEK IN WORDS ==================== #}
 {% if narrative %}
@@ -890,7 +1065,45 @@
 <div id="leaderboard" class="section">
   {{ section_bar("1", "Leaderboard", league_name) }}
 
-  <div class="table-wrap">
+  {# Phones only: the same numbers a few columns at a time. "Full" is the big table. #}
+  <div class="lb-phone" data-show="{{ 'title' if show_title_odds else 'week' }}">
+    <div class="vt-tabs" role="group" aria-label="Leaderboard columns">
+      {% for key, text in [("title", "Title"), ("week", "Week"), ("moves", "Transfers"), ("captain", "Captain"), ("world", "World"), ("full", "Full table")] %}
+      <button type="button" class="vt-tab" data-cols="{{ key }}">{{ text }}</button>
+      {% endfor %}
+    </div>
+    <div class="lb-small">
+    <table>
+      <thead><tr>
+        <th class="ctr">Pos</th><th></th><th>Team</th>
+        <th class="num c c-title">Total</th><th class="num c c-title">Gap</th>
+        {% if show_title_odds %}<th class="num c c-title">Win&sect;</th><th class="num c c-title">Top 3</th>{% endif %}
+        <th class="num c c-week">Week</th><th class="num c c-week">#</th><th class="num c c-week">Form*</th><th class="num c c-week">Bench</th>
+        <th class="num c c-moves">Moves</th><th class="num c c-moves">Cost</th><th class="num c c-moves">Net</th><th class="num c c-moves">Hits&dagger;</th>
+        <th class="c c-captain">Captain</th><th class="num c c-captain">Pts</th><th class="num c c-captain">Season&Dagger;</th>
+        <th class="num c c-world">Overall</th><th class="num c c-world">+/&minus;</th><th class="num c c-world">Value</th>
+      </tr></thead>
+      <tbody>
+        {% for r in leaderboard %}
+        <tr{% if loop.index <= 3 %} class="top3"{% endif %}>
+          <td class="rank-cell">{{ r.pos }}</td>
+          <td class="move-cell">{% if r.movement and r.movement > 0 %}<span class="up">&#9650;</span>{% elif r.movement and r.movement < 0 %}<span class="dn">&#9660;</span>{% else %}<span class="flat">&#9679;</span>{% endif %}</td>
+          <td class="bold">{{ r.entry_name }}<span class="mgr">{{ r.player_name }}</span></td>
+          <td class="num bold c c-title">{{ r.total_points|commas }}</td>
+          <td class="num c c-title">{% set gap = (r.total_points or 0) - (leaderboard[0].total_points or 0) %}{{ gap if gap else "&ndash;"|safe }}</td>
+          {% if show_title_odds %}<td class="num bold c c-title">{{ odds_pct(r.odds_win) }}</td><td class="num c c-title">{{ odds_pct(r.odds_top3) }}</td>{% endif %}
+          <td class="num bold c c-week">{{ r.points }}</td><td class="num muted c c-week">{{ r.gw_rank }}</td><td class="num c c-week">{{ r.form }}</td><td class="num c c-week">{{ r.points_on_bench }}</td>
+          <td class="num c c-moves">{{ r.event_transfers }}</td><td class="num c c-moves {{ 'neg' if r.event_transfers_cost else '' }}">{{ "-%d"|format(r.event_transfers_cost) if r.event_transfers_cost else "0" }}</td><td class="num bold c c-moves {{ 'pos' if r.transfer_net > 0 else ('neg' if r.transfer_net < 0 else 'muted') }}">{{ "%+d"|format(r.transfer_net) if r.transfer_net else "0" }}</td><td class="num c c-moves {{ 'neg' if r.season_hits else '' }}">{{ "-%d"|format(r.season_hits) if r.season_hits else "0" }}</td>
+          <td class="c c-captain">{{ r.captain_name }}</td><td class="num bold c c-captain">{{ r.captain_points }}</td><td class="num c c-captain">{{ r.season_captain_pts|commas }}</td>
+          <td class="num c c-world">{{ r.overall_rank|fmt_rank }}</td><td class="num c c-world {{ 'pos' if r.or_change and r.or_change > 0 else ('neg' if r.or_change and r.or_change < 0 else 'muted') }}">{% if r.or_change %}{{ ("+" if r.or_change > 0 else "-") ~ (r.or_change|abs|fmt_rank) }}{% else %}0{% endif %}</td><td class="num c c-world">{{ r.value|fmt_value }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="table-wrap lb-full">
   <table class="wide-table">
     <thead>
       <tr>
@@ -980,11 +1193,103 @@
   </table>
   </div>
   <div style="font-size:11px; color:var(--muted); margin-top:-10px;">* Form = last {{ num_form_gws }} GWs &nbsp;&bull;&nbsp; &dagger; Season total hits &nbsp;&bull;&nbsp; &Dagger; Season captain total{% if show_title_odds %}<br>&sect; Chance of finishing first, the change since last week in percentage points, the chance of a top-three finish, and the chance of ending the season above today's leader. Based on points so far, past seasons' finishes, captaincy record and how much scores swing from week to week, tested on two seasons.{% endif %}</div>
+
+  <h3 class="sub-title" style="margin-top:22px;">The Title Race</h3>
+  <div class="vt">
+  {{ view_tabs([("table", "Table"), ("chart", "Chart"), ("laps", "Time on top")], "Title race view") }}
+  <div class="vt-pane" data-pane="chart">
+    <p class="stat-note">Points behind the leader after each gameweek. The top three are in colour. Choose anyone from the list, or tap a grey line.</p>
+    <div class="race-pick"><label for="race-who">Show me</label>
+      <select id="race-who"><option value="">Just the top three</option>
+        {% for m in race.managers|sort(attribute="name") %}<option value="{{ m.id }}">{{ m.name }} ({{ m.manager }})</option>{% endfor %}
+      </select></div>
+    <div class="race" id="race"></div>
+    <p class="stat-note" id="race-note" style="margin-top:6px;" aria-live="polite"></p>
+  </div>
+  <div class="vt-pane" data-pane="laps">
+    <p class="stat-note">Kick-off times spent top of the live table, out of {{ weekend.total_slots }} this season. Finer than weeks at number 1, so one good Saturday lunchtime counts. Level at the top counts for both.</p>
+    <div class="bar-chart">
+    {% for r in weekend.laps %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-fill green" style="width:{{ (100 * r.slots / weekend.laps[0].slots)|round(1) }}%"></div></div><span class="bar-val">{{ r.slots }}</span></div>
+    {% endfor %}</div>
+  </div>
+  <div class="vt-pane on" data-pane="table">
+  <p class="stat-note">League-rank history: time spent on top, the peak, and how far they fell from it.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Team</th><th>Manager</th>
+      <th class="num">Wks at #1</th><th class="num">Wks Top 3</th>
+      <th class="num">Peak</th><th class="num">Final</th><th class="num">Fall</th>
+    </tr></thead>
+    <tbody>
+      {% for r in title_race %}
+      <tr>
+        <td class="bold">{{ r.entry_name }}</td>
+        <td>{{ r.player_name }}</td>
+        <td class="num bold">{{ r.weeks_first }}</td>
+        <td class="num">{{ r.weeks_top3 }}</td>
+        <td class="num pos">{{ r.peak|ordinal }}</td>
+        <td class="num">{{ r.final|ordinal }}</td>
+        <td class="num bold {{ 'neg' if r.fall > 0 else 'muted' }}">{{ r.fall if r.fall > 0 else '&ndash;'|safe }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </div>
+  </div>
 </div>
+
+{# ==================== THE CHOP ==================== #}
+{% if chop %}
+<div id="chop" class="section">
+  <div class="section-hdr"><div class="section-left"><div class="section-title">&#129683; The Chop</div>
+    <div class="section-sub">Lowest score still standing goes out, every week</div></div>
+    <div class="section-right">Gameweek {{ event }}</div></div>
+  {% if chop.winner %}<p class="stat-note"><strong>{{ chop.winner }} win The Chop.</strong> Last one standing.</p>
+  {% else %}<p class="stat-note"><strong>{{ chop.standing }} still standing</strong>, {{ chop.chops_left }} chop{{ "" if chop.chops_left == 1 else "s" }} to go, one survivor after GW{{ chop.to }}. Scores are after hits. Level on points, whoever is lower in the main table goes.</p>{% endif %}
+  <div class="vt">
+  {{ view_tabs([("week", "This week"), ("fallen", "The fallen")], "The Chop view") }}
+  <div class="vt-pane on" data-pane="week">
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Manager</th><th class="num">Score</th><th class="num">To spare</th></tr></thead><tbody>
+    {% for r in chop.week %}<tr{% if r.out %} class="chopped"{% endif %}><td class="bold">{{ r.entry_name }}</td><td>{{ r.player_name }}</td><td class="num bold">{{ r.score }}</td><td class="num">{{ "OUT" if r.out else ("tie-break" if not r.spare else r.spare) }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  </div>
+  <div class="vt-pane" data-pane="fallen">
+    <div class="table-wrap"><table><thead><tr><th class="ctr">GW</th><th>Team</th><th>Manager</th><th class="num">Score</th><th class="num">Short by</th></tr></thead><tbody>
+    {% for r in chop.fallen %}<tr><td class="ctr">{{ r.event }}</td><td class="bold">{{ r.entry_name }}</td><td>{{ r.player_name }}</td><td class="num bold">{{ r.score }}</td><td class="num">{{ r.short or "tie-break" }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  </div>
+  </div>
+</div>
+{% endif %}
 
 {# ==================== GW REVIEW ==================== #}
 <div id="review" class="section">
   {{ section_bar("2", "GW" ~ event ~ ": The Review", league_name) }}
+
+  {% if weekend.slots %}
+  <h3 class="sub-title">How the Weekend Unfolded</h3>
+  <div class="vt">
+  {{ view_tabs([("chart", "Chart"), ("table", "Positions")], "Weekend view") }}
+  <div class="vt-pane on" data-pane="chart">
+    <p class="stat-note">Points behind the live leader after each kick-off time (UK), final top three in colour. {% if weekend.changes %}The lead changed hands {{ "once" if weekend.changes == 1 else ("twice" if weekend.changes == 2 else weekend.changes ~ " times") }}.{% else %}The same team led throughout.{% endif %} Bonus and automatic substitutes are counted with the match they came from.</p>
+    <div class="race-pick"><label for="weekend-who">Show me</label>
+      <select id="weekend-who"><option value="">Just the top three</option>
+        {% for m in race.managers|sort(attribute="name") %}<option value="{{ m.id }}">{{ m.name }} ({{ m.manager }})</option>{% endfor %}
+      </select></div>
+    <div class="race" id="weekend"></div>
+    <p class="stat-note" id="weekend-note" style="margin:6px 0 0;" aria-live="polite"></p>
+    <ul class="wk-story">{% for x in weekend.story %}<li{% if x.lead %} class="lead"{% endif %}><span>{{ x.when }}</span><div>{{ x.text }}</div></li>{% endfor %}</ul>
+  </div>
+  <div class="vt-pane" data-pane="table">
+    <p class="stat-note">League position after each kick-off time (UK). Green is a climb since the slot before, red a drop.</p>
+    <div class="table-wrap"><table class="wk-table"><thead><tr><th>Team</th>{% for x in weekend.slots %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody>
+    {% for m in weekend.managers %}<tr><td class="bold">{{ m.name }}</td>{% for p in m.places %}{% set was = m.places[loop.index0 - 1] if loop.index0 else p %}<td class="{{ 'pos' if p < was else ('neg' if p > was else 'muted') }}">{{ p }}</td>{% endfor %}</tr>
+    {% endfor %}</tbody></table></div>
+  </div>
+  </div>
+  {% endif %}
 
   <div class="two-col">
     <div>
@@ -1104,7 +1409,7 @@
     </div>
     {% endfor %}
     <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:8px; font-size:10px; color:var(--muted);">
-      <span><span style="display:inline-block;width:10px;height:8px;background:var(--slate);border-radius:1px;"></span> Base</span>
+      <span><span style="display:inline-block;width:10px;height:8px;background:var(--base);border-radius:1px;"></span> Base</span>
       <span><span style="display:inline-block;width:10px;height:8px;background:#3498db;border-radius:1px;"></span> Captain</span>
       <span><span style="display:inline-block;width:10px;height:8px;background:var(--green);border-radius:1px;"></span> Tx Gain</span>
       <span><span style="display:inline-block;width:10px;height:8px;background:#f39c12;border-radius:1px;"></span> Tx Loss</span>
@@ -1261,6 +1566,22 @@
   {# Unified chip usage + value table — triple-level header #}
   {% set chip_colors = {"wildcard": "#3498db", "freehit": "#e74c3c", "bboost": "#f39c12", "3xc": "#9b59b6"} %}
   {% if chip_summary %}
+  {% if chips_left %}
+  <h3 class="sub-title">The Chip Board</h3>
+  <div class="vt">
+  {{ view_tabs([("left", "Left to play"), ("used", "Used and value")], "Chip view") }}
+  <div class="vt-pane{{ ' on' if chips_left.lead }}" data-pane="left">
+    <p class="stat-note"><strong>{{ chips_left.total }} chip{{ "" if chips_left.total == 1 else "s" }}</strong> from this half of the season still to play, and {{ chips_left.weeks }} gameweek{{ "" if chips_left.weeks == 1 else "s" }} to do it (GW{{ chips_left.from }}{% if chips_left.to != chips_left.from %}&ndash;{{ chips_left.to }}{% endif %}). Unplayed chips are lost after GW{{ chips_left.to }}.{% if chips_left.flat_out %} One a week is the limit, so {{ chips_left.flat_out|join(", ") }} can&rsquo;t miss another week.{% endif %}</p>
+    <div class="table-wrap"><table class="chips-left">
+      <thead><tr><th>Team</th><th>Wildcard</th><th>Free Hit</th><th>Triple Captain</th><th>Bench Boost</th><th>Left</th></tr></thead>
+      <tbody>{% for r in chips_left.rows %}
+        <tr><td class="bold">{{ r.entry_name }}</td>
+        {% for u in r.used %}<td>{% if u %}<span class="muted">GW{{ u }}</span>{% else %}<span class="chip-todo" style="background:{{ ['#23719f','#c0392b','#8e44ad','#a35f00'][loop.index0] }}">LEFT</span>{% endif %}</td>{% endfor %}
+        <td class="bold">{{ r.left or "&ndash;"|safe }}</td></tr>{% endfor %}
+      </tbody></table></div>
+  </div>
+  <div class="vt-pane{{ '' if chips_left.lead else ' on' }}" data-pane="used">
+  {% endif %}
   <h3 class="sub-title">Chip Usage &amp; Value</h3>
   <p style="font-size:10px; color:var(--muted); margin-bottom:8px;">WC = 5-GW gain over old team &middot; FH = GW pts over previous team &middot; BB = bench pts &middot; TC = extra captain multiplier. Ranked by total chip value.</p>
   <div class="table-wrap">
@@ -1308,6 +1629,7 @@
     </tbody>
   </table>
   </div>
+  {% if chips_left %}</div></div>{% endif %}
   {% endif %}
 
   {# Filterable chip ranking #}
@@ -1596,6 +1918,9 @@
     </div>
   </div>
 
+  <div class="vt">
+  {{ view_tabs([("chart", "Chart"), ("table", "Table")], "Expected points view") }}
+  <div class="vt-pane on" data-pane="chart">
   {# CSS bar chart: xPts vs Actual (works without JS) #}
   {% if xpts_leaderboard %}
   {% set max_xpts_val = xpts_leaderboard|map(attribute='total_actual')|list|max %}
@@ -1623,6 +1948,8 @@
   <div class="chart-container" id="xpts-scatter-container" style="height:400px; display:none;">
     <canvas id="chart-xpts-scatter"></canvas>
   </div>
+  </div>
+  <div class="vt-pane" data-pane="table">
 
   {% if xpts_leaderboard %}
   <div class="table-wrap">
@@ -1652,6 +1979,10 @@
   </table>
   </div>
   {% endif %}
+
+  </div>
+  </div>
+  <p class="stat-note">"Actual" here is before transfer hits, so it can be higher than the leaderboard total.</p>
 
   {% if par_table %}
   <h3 class="sub-title" style="margin-top:18px;">Points Above Replacement</h3>
@@ -1821,9 +2152,27 @@
 
 {# ==================== BY THE NUMBERS ==================== #}
 <div id="numbers" class="section">
-  {{ section_bar("12", "By the Numbers", "Consistency &amp; rank trajectory") }}
+  {{ section_bar("12", "By the Numbers", "Consistency & rank trajectory") }}
 
-  <h3 class="sub-title">Consistency</h3>
+  {% if stand %}
+  <h3 class="sub-title" id="stand-title">Where You Stand</h3>
+  <p class="stat-note" id="stand-note">One dot per manager, best on the right. The short line marks the middle of the league. Pick your team at the top of the page to find yourself.</p>
+  <div class="strips" id="strips"></div>
+  {% endif %}
+
+  <h3 class="sub-title" style="margin-top:22px;">Consistency</h3>
+  <div class="vt">
+  {{ view_tabs([("table", "Table"), ("book", "Form Book")], "Consistency view") }}
+  <div class="vt-pane" data-pane="book">
+    <p class="stat-note">Every score after hits, against that week's league average: <span class="key" style="background:rgba(47,126,216,.6)"></span> above, <span class="key" style="background:rgba(217,130,43,.6)"></span> below, stronger for further away. &#9733; best of the week, &#9662; worst.</p>
+    <div style="--fb-wide:{{ form_book.weeks|length }}; --fb-narrow:{{ [form_book.weeks|length, 19]|min }};">
+    <div class="fb-head"><span></span><div class="fb-cells">{% for w in form_book.weeks %}<i>{{ w }}</i>{% endfor %}</div></div>
+    {% for r in form_book.rows %}<div class="fb-row"><span class="fb-name">{{ r.entry_name }}</span><div class="fb-cells">
+      {%- for c in r.cells %}{% if c %}<i style="background:rgba({{ '47,126,216' if c.up else '217,130,43' }},{{ c.shade }})" title="GW{{ c.w }}: {{ c.pts }} ({{ '%+d'|format(c.diff) }})">{% if c.mark %}<span class="m">{{ "&#9733;"|safe if c.mark == "best" else "&#9662;"|safe }}</span>{% endif %}<span class="p">{{ c.pts }}</span></i>{% else %}<i></i>{% endif %}{% endfor -%}
+    </div></div>
+    {% endfor %}</div>
+  </div>
+  <div class="vt-pane on" data-pane="table">
   <p class="stat-note">Std Dev = how much each manager's weekly score swings (lower = steadier). "Wks &gt; Avg" counts gameweeks beaten the league's weekly average.</p>
   <div class="table-wrap">
   <table>
@@ -1849,6 +2198,9 @@
   </table>
   </div>
 
+  </div>
+  </div>
+
   <h3 class="sub-title" style="margin-top:18px;">Rank Trajectory</h3>
   <p class="stat-note">Overall-rank journey across the season. <span class="pos">&#9650;</span> = green-arrow gameweeks, <span class="neg">&#9660;</span> = red-arrow gameweeks.</p>
   <div class="table-wrap">
@@ -1871,31 +2223,6 @@
         <td class="num neg">{{ r.reds }}</td>
         <td class="num">{{ r.best_or|fmt_rank }}</td>
         <td class="num">{{ r.worst_or|fmt_rank }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  </div>
-
-  <h3 class="sub-title" style="margin-top:18px;">The Title Race</h3>
-  <p class="stat-note">League-rank history: time spent on top, the peak, and how far they fell from it.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr>
-      <th>Team</th><th>Manager</th>
-      <th class="num">Wks at #1</th><th class="num">Wks Top 3</th>
-      <th class="num">Peak</th><th class="num">Final</th><th class="num">Fall</th>
-    </tr></thead>
-    <tbody>
-      {% for r in title_race %}
-      <tr>
-        <td class="bold">{{ r.entry_name }}</td>
-        <td>{{ r.player_name }}</td>
-        <td class="num bold">{{ r.weeks_first }}</td>
-        <td class="num">{{ r.weeks_top3 }}</td>
-        <td class="num pos">{{ r.peak|ordinal }}</td>
-        <td class="num">{{ r.final|ordinal }}</td>
-        <td class="num bold {{ 'neg' if r.fall > 0 else 'muted' }}">{{ r.fall if r.fall > 0 else '&ndash;'|safe }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -1930,7 +2257,7 @@
 
 {# ==================== TRANSFER LAB ==================== #}
 <div id="transfer-lab" class="section">
-  {{ section_bar("13", "Transfer Lab", "Activity, hits &amp; habits") }}
+  {{ section_bar("13", "Transfer Lab", "Activity, hits & habits") }}
 
   {% if bandwagon %}
   <div class="pill" style="margin-bottom:14px;">
@@ -2113,7 +2440,7 @@
 
 {# ==================== ATTACKING RETURNS ==================== #}
 <div id="attacking" class="section">
-  {{ section_bar("15", "Attacking Returns", "Points from goals &amp; assists") }}
+  {{ section_bar("15", "Attacking Returns", "Points from goals & assists") }}
 
   <p class="stat-note">The flip side of DefCon &mdash; points earned purely from goals and assists (goals scored &times; position value + assists &times; 3).</p>
   <div class="two-col">
@@ -2161,11 +2488,22 @@
 
 {# ==================== ALTERNATIVE TABLES ==================== #}
 <div id="alt-tables" class="section">
-  {{ section_bar("16", "Alternative Tables", "If only one thing counted&hellip;") }}
+  {{ section_bar("16", "Alternative Tables", "If only one thing counted…") }}
 
-  <div class="two-col">
-    <div>
-      <h3 class="sub-title">Captaincy League</h3>
+  <div class="vt">
+  {{ view_tabs([("all", "The Multiverse"), ("cap", "Captaincy"), ("hits", "No hits"), ("nothing", "Did nothing"), ("perfect", "Perfect you")], "Which alternative table") }}
+  <div class="vt-pane on" data-pane="all">
+    <h3 class="sub-title">The Multiverse</h3>
+    <p class="stat-note">Your league position if a different rule decided it. <span class="key" style="background:rgba(47,126,216,.5)"></span> better than real life, <span class="key" style="background:rgba(217,130,43,.55)"></span> worse; the stronger the colour, the bigger the move. The buttons above open the full tables.</p>
+    <div class="table-wrap"><table class="mv">
+      <thead><tr><th>Real</th><th>Team</th><th title="Expected points">xPts</th><th title="Only captain points count">Captains only</th><th title="Everyone keeps their GW1 team, no chips">Did nothing</th><th title="Best line-up and captain every week, no hits">Perfect picks</th></tr></thead>
+      <tbody>{% for r in multiverse.rows %}
+        <tr><td class="rank-cell">{{ r.pos }}</td><td class="bold">{{ r.entry_name }}</td>
+        {% for c in r.cells %}<td class="v"{% if c.shade %} style="background:rgba({{ '47,126,216' if c.move > 0 else '217,130,43' }},{{ c.shade }})"{% endif %}>{{ c.pos or "&ndash;"|safe }}</td>{% endfor %}</tr>{% endfor %}
+      </tbody></table></div>
+  </div>
+  <div class="vt-pane" data-pane="cap">
+  <h3 class="sub-title">Captaincy League</h3>
       <p class="stat-note">Standings if only captain points counted.</p>
       <div class="table-wrap">
       <table>
@@ -2184,9 +2522,9 @@
         </tbody>
       </table>
       </div>
-    </div>
-    <div>
-      <h3 class="sub-title">No-Hits League</h3>
+  </div>
+  <div class="vt-pane" data-pane="hits">
+  <h3 class="sub-title">No-Hits League</h3>
       <p class="stat-note">Standings if every &minus;4 hit were refunded. Movement vs the real table shown on the right.</p>
       <div class="table-wrap">
       <table>
@@ -2204,10 +2542,9 @@
         </tbody>
       </table>
       </div>
-    </div>
   </div>
-
-  <h3 class="sub-title" style="margin-top:18px;">What If You'd Done Nothing?</h3>
+  <div class="vt-pane" data-pane="nothing">
+  <h3 class="sub-title">What If You'd Done Nothing?</h3>
   <p class="stat-note">The counterfactual season: your GW1 starting XI (and GW1 captain) held every week, no transfers, no chips. "Diff" = your real total minus the do-nothing total &mdash; positive means your meddling actually helped.</p>
   <div class="table-wrap">
   <table>
@@ -2229,8 +2566,9 @@
     </tbody>
   </table>
   </div>
-
-  <h3 class="sub-title" style="margin-top:18px;">The Perfect You</h3>
+  </div>
+  <div class="vt-pane" data-pane="perfect">
+  <h3 class="sub-title">The Perfect You</h3>
   <p class="stat-note">Your ceiling season: same squads, same transfers, but the perfect hindsight XI every week, the perfect captain (of your actual starters), and zero hits. "Wasted" is the gap you personally created.</p>
   <div class="table-wrap">
   <table>
@@ -2257,6 +2595,8 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
+  </div>
   </div>
 </div>
 
@@ -2874,17 +3214,248 @@
     var toggle = document.querySelector('.nav-toggle');
     var links = document.querySelector('.nav-links');
     if (!toggle || !links) return;
-    toggle.addEventListener('click', function() {
-      links.classList.toggle('open');
-      toggle.textContent = links.classList.contains('open') ? '\u2715' : '\u2630';
-    });
-    links.querySelectorAll('a').forEach(function(a) {
-      a.addEventListener('click', function() {
-        links.classList.remove('open');
-        toggle.textContent = '\u2630';
-      });
-    });
+    var nav = document.querySelector('.nav'), ico = toggle.querySelector('.ico');
+    function show(open) {
+      nav.classList.toggle('open', open);
+      ico.textContent = open ? '\u2715' : '\u2630';
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    toggle.addEventListener('click', function() { show(!nav.classList.contains('open')); });
+    links.addEventListener('click', function(e) { if (e.target.closest('a')) show(false); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') show(false); });
+    document.addEventListener('click', function(e) { if (!nav.contains(e.target)) show(false); });
   })();
+
+  /* ===== View toggles ===== */
+  document.querySelectorAll('.vt').forEach(function(box) {
+    var panes = Array.prototype.filter.call(box.children, function(el) { return el.classList.contains('vt-pane'); });
+    var tabs = box.querySelectorAll('.vt-tab');
+    function show(key) {
+      panes.forEach(function(p) { p.classList.toggle('on', p.getAttribute('data-pane') === key); });
+      tabs.forEach(function(t) { t.setAttribute('aria-pressed', t.getAttribute('data-view') === key ? 'true' : 'false'); });
+      window.dispatchEvent(new Event('resize'));   /* a chart that was hidden needs measuring */
+    }
+    tabs.forEach(function(t) { t.addEventListener('click', function() { show(t.getAttribute('data-view')); }); });
+    var on = panes.filter(function(p) { return p.classList.contains('on'); })[0] || panes[0];
+    if (on) tabs.forEach(function(t) { t.setAttribute('aria-pressed', t.getAttribute('data-view') === on.getAttribute('data-pane') ? 'true' : 'false'); });
+  });
+  (function() {
+    var box = document.querySelector('.lb-phone');
+    if (!box) return;
+    var tabs = box.querySelectorAll('.vt-tab');
+    function mark() { tabs.forEach(function(t) { t.setAttribute('aria-pressed', t.getAttribute('data-cols') === box.getAttribute('data-show') ? 'true' : 'false'); }); }
+    tabs.forEach(function(t) { t.addEventListener('click', function() { box.setAttribute('data-show', t.getAttribute('data-cols')); mark(); }); });
+    mark();
+  })();
+
+  /* ===== Points-behind-the-leader charts: the title race, and this weekend ===== */
+  try {
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var gapChart = function(id, race, ticks, tell) {
+      var box = document.getElementById(id);
+      var pick = document.getElementById(id + '-who'), note = document.getElementById(id + '-note');
+      if (!box || !race.managers.length) return;
+      var NS = svgNS, weeks = ticks;
+      function el(parent, tag, attrs, text) {
+        var e = document.createElementNS(NS, tag);
+        Object.keys(attrs).forEach(function(k) { e.setAttribute(k, attrs[k]); });
+        if (text !== undefined) e.textContent = text;
+        parent.appendChild(e); return e;
+      }
+      function short(s, n) {
+        s = s.replace(/[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\uFFFD]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g, '').replace(/\s*\(.*\)\s*$/, '').trim() || s;
+        return s.length > n ? s.slice(0, n - 1).trim() + '\u2026' : s; }
+      function draw() {
+        var W = box.clientWidth - 16;
+        if (W < 100) return;                         /* hidden behind the table view */
+        var phone = W < 560, H = phone ? 340 : 400, L = 34, T = 14, B = tell.deep ? 36 : 24, R = phone ? 118 : 190;
+        var chosen = pick.value;
+        var stars = race.managers.slice(0, 3).map(function(m, i) { return { m: m, col: 'var(--line-' + (i + 1) + ')', you: false }; });
+        if (chosen) {
+          var hit = stars.filter(function(s) { return String(s.m.id) === chosen; })[0];
+          if (hit) hit.you = true;
+          else stars.push({ m: race.managers.filter(function(m) { return String(m.id) === chosen; })[0], col: 'var(--line-you)', you: true });
+        }
+        var deep = 50;
+        stars.forEach(function(s) { s.m.gaps.forEach(function(g) { if (g !== null) deep = Math.max(deep, -g); }); });
+        var step = deep > 150 ? 50 : 25; deep = Math.ceil((deep + 4) / step) * step;
+        function x(i) { return L + (weeks.length > 1 ? i * (W - L - R) / (weeks.length - 1) : 0); }
+        function y(g) { return T + (-g) * (H - T - B) / deep; }
+        function path(m) {
+          var d = '', pen = false;
+          m.gaps.forEach(function(g, i) { if (g === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(g).toFixed(1); pen = true; });
+          return d;
+        }
+        box.textContent = '';
+        var svg = el(box, 'svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': tell.label });
+        var clip = el(el(svg, 'defs', {}), 'clipPath', { id: id + '-clip' });
+        el(clip, 'rect', { x: 0, y: 0, width: W - R + 6, height: H - B + 1 });
+        for (var g = 0; g <= deep; g += step) {
+          el(svg, 'line', { 'class': 'grid', x1: L, x2: W - R, y1: y(-g), y2: y(-g) });
+          el(svg, 'text', { x: L - 6, y: y(-g) + 4, 'text-anchor': 'end' }, g ? '\u2212' + g : '0');
+        }
+        var every = tell.deep ? 1 : Math.ceil(weeks.length / (phone ? 8 : 20));
+        weeks.forEach(function(w, i) {
+          if ((weeks.length - 1 - i) % every) return;
+          String(w).split('\n').forEach(function(part, k, all) {
+            el(svg, 'text', { x: x(i), y: H - 6 - 13 * (all.length - 1 - k) - (tell.deep && all.length === 1 ? 13 : 0), 'text-anchor': 'middle', style: phone && tell.deep ? 'font-size:9.5px' : '' },
+              (tell.prefix && i === weeks.length - 1 && !phone ? tell.prefix : '') + part);
+          });
+        });
+        var lines = el(svg, 'g', { 'clip-path': 'url(#' + id + '-clip)' });
+        race.managers.forEach(function(m) {
+          if (stars.some(function(s) { return s.m === m; })) return;
+          el(lines, 'path', { 'class': 'crowd', d: path(m) });
+          var h = el(lines, 'path', { 'class': 'hit', d: path(m) });
+          el(h, 'title', {}, m.name + ' (' + m.manager + ')');
+          h.addEventListener('click', function() { pick.value = String(m.id); draw(); });
+        });
+        stars.slice().reverse().forEach(function(s) { el(lines, 'path', { 'class': 'star' + (s.you ? ' you' : ''), d: path(s.m), style: 'stroke:' + s.col }); });
+        var tags = stars.map(function(s) { var g = s.m.gaps[s.m.gaps.length - 1]; return { s: s, g: g, y: y(g) }; }).sort(function(a, b) { return a.y - b.y; });
+        tags.forEach(function(t, i) { t.ty = i ? Math.max(t.y, tags[i - 1].ty + 17) : Math.max(t.y, T); });
+        for (var i = tags.length - 1, floor = H - B; i >= 0; i--) { tags[i].ty = Math.min(tags[i].ty, floor); floor = tags[i].ty - 17; }
+        tags.forEach(function(t) {
+          el(svg, 'circle', { cx: x(weeks.length - 1), cy: t.y, r: t.s.you ? 5 : 3.5, style: 'fill:' + t.s.col });
+          el(svg, 'text', { 'class': 'name', x: W - R + 11, y: t.ty + 4, style: 'fill:' + t.s.col }, short(t.s.m.name, phone ? 12 : 21) + (t.g ? ' \u2212' + (-t.g) : ''));
+        });
+        var msg = 'Grey lines that leave the bottom of the chart are further back.';
+        if (chosen) {
+          msg = tell.about(race.managers.filter(function(m) { return String(m.id) === chosen; })[0]);
+        }
+        note.textContent = msg;
+      }
+      pick.addEventListener('change', draw);
+      var last = 0, wait;
+      window.addEventListener('resize', function() { clearTimeout(wait); wait = setTimeout(function() { if (box.clientWidth !== last || !box.firstChild) { last = box.clientWidth; draw(); } }, 60); });
+      last = box.clientWidth; draw();
+    };
+    var raceData = {{ race|tojson }};
+    gapChart('race', raceData, raceData.weeks, { label: 'Points behind the leader after each gameweek', prefix: 'GW', about: function(me) {
+      var seen = me.gaps.map(function(g, i) { return [g, raceData.weeks[i]]; }).filter(function(p) { return p[0] !== null; });
+      var low = seen.reduce(function(a, b) { return b[0] < a[0] ? b : a; }), top = seen.filter(function(p) { return p[0] === 0; }).length;
+      var now = seen[seen.length - 1][0];
+      return me.name + ': ' + (now ? -now + ' behind now' : 'top now') + (low[0] ? ', furthest back in GW' + low[1] + ' (' + -low[0] + ' points)' : '') + ', ' +
+             (top ? 'top or level after ' + top + (top === 1 ? ' gameweek.' : ' gameweeks.') : 'yet to lead.');
+    } });
+    {% if weekend.slots %}
+    var wkData = {{ {"slots": weekend.slots, "managers": weekend.managers}|tojson }};
+    gapChart('weekend', wkData, wkData.slots, { label: 'Points behind the live leader after each kick-off time', deep: true, about: function(me) {
+      var p = me.places, hi = Math.min.apply(null, p), lo = Math.max.apply(null, p);
+      return me.name + ': started ' + p[0] + ', highest ' + hi + ', lowest ' + lo + ', finished ' + p[p.length - 1] + '.';
+    } });
+    {% endif %}
+  } catch(e) { console.warn('Gap chart error:', e); }
+
+  /* ===== Where You Stand: a line of dots for each statistic ===== */
+  var stand = {{ stand|tojson }}, teamOf = {};
+  {{ race.managers|tojson }}.forEach(function(m) { teamOf[m.id] = m; });
+  function drawStrips(me) {
+    var box = document.getElementById('strips');
+    if (!box) return;
+    box.textContent = '';
+    function add(p, tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; p.appendChild(e); return e; }
+    function shape(p, tag, a, text) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(a).forEach(function(k) { e.setAttribute(k, a[k]); }); if (text !== undefined) e.textContent = text; p.appendChild(e); return e; }
+    function ord(n) { var t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); }
+    stand.forEach(function(st) {
+      var ids = Object.keys(st.values), vals = ids.map(function(k) { return st.values[k]; });
+      var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), W = 340;
+      function x(v) { var t = (v - lo) / (hi - lo); return 8 + (st.high === false ? 1 - t : t) * (W - 16); }
+      var one = add(box, 'div'), first = ids.filter(function(k) { return st.rank[k] === 1; });
+      var top = add(one, 'div', 'strip-top' + (me && st.values[me] !== undefined ? '' : ' none'));
+      add(top, 'span', '', st.label);
+      add(top, 'span', '', me && st.values[me] !== undefined ? ord(st.rank[me]) + ' of ' + ids.length
+        : (st.high === null ? 'Most: ' : 'Best: ') + (teamOf[first[0]] || {}).name + (first.length > 1 ? ' +' + (first.length - 1) : ''));
+      var svg = shape(one, 'svg', { viewBox: '0 0 ' + W + ' 40', role: 'img', 'aria-label': st.label });
+      shape(svg, 'line', { x1: 8, x2: W - 8, y1: 13, y2: 13, style: 'stroke:var(--border)' });
+      shape(svg, 'line', { x1: x(st.mid), x2: x(st.mid), y1: 5, y2: 21, style: 'stroke:var(--muted);stroke-width:1.5' });
+      ids.forEach(function(k) {
+        if (k === me) return;
+        var c = shape(svg, 'circle', { cx: x(st.values[k]), cy: 13, r: 4.2, style: 'fill:var(--muted);fill-opacity:.45' });
+        shape(c, 'title', {}, (teamOf[k] || {}).name + ': ' + st.values[k]);
+      });
+      if (me && st.values[me] !== undefined) {
+        shape(svg, 'circle', { cx: x(st.values[me]), cy: 13, r: 7, style: 'fill:var(--line-you)' });
+        shape(svg, 'text', { x: Math.max(16, Math.min(W - 16, x(st.values[me]))), y: 35, 'text-anchor': 'middle', style: 'fill:var(--line-you);font-weight:700' }, st.values[me]);
+      }
+    });
+  }
+
+  /* ===== That's me: pick once, and the whole page follows ===== */
+  try {
+    (function() {
+      var info = {{ me|tojson }}, who = document.getElementById('me-who'), card = document.getElementById('me-card');
+      if (!who || !card) return;
+      var asked = (location.search.match(/[?&]me=(\d+)/) || [])[1], saved = '';
+      try { saved = localStorage.getItem('dossier-me') || ''; } catch (e) {}
+      function text(e) { var c = e.cloneNode(true); c.querySelectorAll('.mgr').forEach(function(m) { m.remove(); }); return c.textContent.trim(); }
+      function add(p, tag, cls, t) { var e = document.createElement(tag); if (cls) e.className = cls; if (t !== undefined) e.textContent = t; p.appendChild(e); return e; }
+      function choose(sel, id, name) {
+        var s = document.getElementById(sel);
+        if (!s) return;
+        var hit = Array.prototype.filter.call(s.options, function(o) { return id ? (o.value === id || o.textContent.indexOf(name) === 0) : o.value === ''; })[0];
+        if (hit && s.value !== hit.value) { s.value = hit.value; s.dispatchEvent(new Event('change')); }
+      }
+      function share(c, id) {
+        var words = 'The Dossier, GW1\u2013{{ event }}\n' + c.team + '\n' + c.strip + '\n' +
+          '\uD83E\uDD47 won the week \uD83D\uDFE6 top ' + info.blue + ' \uD83D\uDFE8 ' + (info.blue + 1) + '\u2013' + info.yellow + ' \uD83D\uDFE7 ' + (info.yellow + 1) + '\u2013' + info.n;
+        var link = /^http/.test(location.protocol) ? location.origin + location.pathname + '?me=' + id : '';
+        return words + (link ? '\n' + link : '');
+      }
+      function copy(t, done) {
+        function old() { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); done(ok); }
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function() { done(true); }, old); else old();
+      }
+      function show(id) {
+        var c = info.cards[id];
+        if (!c) id = '';
+        document.querySelectorAll('.me').forEach(function(e) { e.classList.remove('me'); });
+        card.textContent = ''; card.hidden = !c;
+        if (c) {
+          document.querySelectorAll('tbody tr').forEach(function(tr) {
+            if (Array.prototype.some.call(tr.children, function(td) { var t = text(td); return t === c.team || t === c.manager; })) tr.classList.add('me');
+          });
+          [['.bar-row', '.bar-label'], ['.fb-row', '.fb-name']].forEach(function(p) {
+            document.querySelectorAll(p[0]).forEach(function(r) { var n = r.querySelector(p[1]); if (n && n.textContent.trim() === c.team) r.classList.add('me'); });
+          });
+          document.querySelectorAll('.runner-row').forEach(function(r) { var n = r.querySelector('.runner-info'); if (n && n.textContent.indexOf(c.team + ' - ') === 0) r.classList.add('me'); });
+          add(card, 'h3', '', c.team);
+          var nums = add(card, 'div', 'me-nums');
+          [[c.pos, c.gap ? c.gap + ' behind' : 'top of the table'], [c.total, 'points'], [c.week, c.week_place + ' this week']].forEach(function(p) {
+            var d = add(nums, 'div'); add(d, 'b', '', String(p[0])); add(d, 'span', '', p[1]);
+          });
+          var dl = add(card, 'dl');
+          c.lines.forEach(function(l) { add(dl, 'dt', '', l[0]); add(dl, 'dd', '', l[1]); });
+          add(card, 'div', 'me-strip', c.strip);
+          var b = add(card, 'button', 'vt-tab', 'Share my season'); b.type = 'button';
+          b.addEventListener('click', function() {
+            var t = share(c, id);
+            if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) navigator.share({ text: t }).catch(function() {});
+            else copy(t, function(ok) { b.textContent = ok ? 'Copied, paste it in the chat' : 'Could not copy'; setTimeout(function() { b.textContent = 'Share my season'; }, 2500); });
+          });
+          if (stand.length) { var g = add(card, 'button', 'vt-tab', 'Where I stand'); g.type = 'button'; g.addEventListener('click', function() { document.getElementById('stand-title').scrollIntoView(); }); }
+        }
+        drawStrips(c ? id : '');
+        var name = c ? c.team : '';
+        ['race-who', 'weekend-who'].forEach(function(s) { choose(s, id, name); });
+        /* Face-Off: if you are already the second manager, swap rather than face yourself. */
+        var A = document.getElementById('fo-a'), B = document.getElementById('fo-b');
+        if (c && A && B && B.value === id) { B.value = A.value; }
+        if (c) ['progression-select', 'fo-a', 'yf-m', 'bench-select'].forEach(function(s) { choose(s, id, name); });
+      }
+      who.addEventListener('change', function() {
+        try { if (who.value) localStorage.setItem('dossier-me', who.value); else localStorage.removeItem('dossier-me'); } catch (e) {}
+        show(who.value);
+      });
+      /* A shared link shows its sender's view without replacing your own choice. The other
+         pickers further down fill themselves as the page loads, so wait for them. */
+      var start = asked && info.cards[asked] ? asked : (info.cards[saved] ? saved : '');
+      who.value = start;
+      drawStrips('');
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function() { if (who.value) show(who.value); });
+      else if (start) show(start);
+    })();
+  } catch(e) { console.warn('That\'s me error:', e); }
+
 
   /* ===== 1. Season Progression Table (dropdown-driven) ===== */
   try {
@@ -3044,27 +3615,20 @@
       var tools = document.querySelector('.nav-tools');
       if (tools) tools.appendChild(btn);
 
-      var dark = {
-        '--slate': '#1a1a2e', '--dark': '#0f0f1a', '--green': '#2ecc71',
-        '--red': '#e74c3c', '--accent': '#00ff87', '--text': '#e0e0e0',
-        '--muted': '#999', '--border': '#333', '--row-alt': '#1e1e30',
-        '--bg': '#121220', '--card': '#1a1a2e',
-      };
-      var light = {};
       var root = document.documentElement;
-      Object.keys(dark).forEach(function(k) {
-        light[k] = getComputedStyle(root).getPropertyValue(k).trim();
-      });
-
-      var isDark = localStorage.getItem('fpl-dark') === '1';
-      function apply() {
-        var theme = isDark ? dark : light;
-        Object.keys(theme).forEach(function(k) { root.style.setProperty(k, theme[k]); });
-        btn.textContent = isDark ? '\u263E' : '\u2600';
-        localStorage.setItem('fpl-dark', isDark ? '1' : '0');
+      function isDark() {
+        var t = root.getAttribute('data-theme');
+        return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
       }
-      apply();
-      btn.addEventListener('click', function(e) { e.preventDefault(); isDark = !isDark; apply(); });
+      function label() { btn.textContent = isDark() ? '\u263E' : '\u2600'; }
+      label();
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        var next = isDark() ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('fpl-theme', next); localStorage.removeItem('fpl-dark'); } catch (err) {}
+        label();
+      });
     })();
   } catch(e) { console.warn('Dark mode error:', e); }
 
@@ -3076,6 +3640,8 @@
       var input = document.createElement('input');
       input.type = 'text';
       input.placeholder = 'Search\u2026';
+      input.className = 'nav-search';
+      input.setAttribute('aria-label', 'Search the tables');
       input.style.cssText = 'background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:4px 8px;border-radius:3px;font-size:11px;width:100px;';
       tools.appendChild(input);
 
@@ -3098,8 +3664,11 @@
 <script>
   function _initCharts() {
     if (typeof Chart === 'undefined') return;
-    var GREEN = '#37a76b', RED = '#b03a2e', SLATE = '#2d3e50',
+    var GREEN = '#37a76b', RED = '#b03a2e', SLATE = '#7f8c9b',
         BLUE = '#3498db', ORANGE = '#f39c12';
+    var css = getComputedStyle(document.documentElement);
+    Chart.defaults.color = css.getPropertyValue('--muted').trim();
+    Chart.defaults.borderColor = css.getPropertyValue('--border').trim();
     var gwBreakdown = {{ gw_breakdown|tojson }};
     var xptsData    = {{ xpts_leaderboard|tojson }};
 
