@@ -1406,6 +1406,511 @@ def _run(flags: list[bool]) -> int:
     return n
 
 
+# A haul is 10 or more points by one player in a gameweek.
+HAUL = 10
+
+
+def _who_had(conn, league_id: int, event: int, leaderboard: list[dict]) -> dict:
+    """Who cashed in on each haul. "Played" means the points counted, so a substitute who
+    came on or a Bench Boost bench is in; "sold" is a transfer out in the last four
+    gameweeks, Wildcards and Free Hits aside."""
+    names = {r["entry_id"]: r for r in leaderboard}
+    hauls = _rows(conn.execute("""
+        SELECT v.event, v.element, v.event_points AS pts, p.web_name, t.short_name AS team
+        FROM v_player_event_points v JOIN players p ON p.id = v.element
+        JOIN teams t ON t.id = p.team_id
+        WHERE v.event <= ? AND v.event_points >= ? ORDER BY v.event_points DESC, p.web_name""",
+        (event, HAUL)))
+    picks: dict[tuple, dict[int, int]] = defaultdict(dict)
+    for r in _rows(conn.execute("""
+            SELECT mp.entry_id, mp.event, mp.element, mp.multiplier FROM manager_picks mp
+            JOIN managers m ON m.entry_id = mp.entry_id
+            WHERE m.league_id = ? AND mp.event <= ?""", (league_id, event))):
+        if r["entry_id"] in names:
+            picks[r["event"], r["element"]][r["entry_id"]] = r["multiplier"]
+    sold: dict[tuple, set[int]] = defaultdict(set)
+    for r in _rows(conn.execute("SELECT entry_id, event, element_out FROM v_real_transfers")):
+        for ev in range(r["event"], r["event"] + 4):
+            sold[ev, r["element_out"]].add(r["entry_id"])
+    season = {e: {"entry_name": r["entry_name"], "captain": 0, "played": 0, "bench": 0, "sold": 0}
+              for e, r in names.items()}
+    week, owned = [], 0
+    for h in hauls:
+        had = picks.get((h["event"], h["element"]), {})
+        cap = [e for e, m in had.items() if m > 1]
+        played = [e for e, m in had.items() if m == 1]
+        bench = [e for e, m in had.items() if m == 0]
+        owned += bool(had)
+        for key, who in (("captain", cap), ("played", played), ("bench", bench)):
+            for e in who:
+                season[e][key] += 1
+        for e in sold[h["event"], h["element"]]:
+            if e in season and e not in had:
+                season[e]["sold"] += 1
+        if h["event"] == event and len(week) < 10:
+            person = lambda es: _and([names[e]["player_name"] for e in es])
+            note = ("nobody had him" if not had else
+                    f"on the bench for {person(bench)}" if len(had) == len(bench) <= 3 else
+                    f"only {person(cap + played)}" if len(cap + played) <= 3 else "")
+            week.append({**h, "captain": len(cap), "played": len(played), "bench": len(bench),
+                         "without": len(names) - len(had), "note": note})
+    rows = sorted(season.values(), key=lambda r: -(r["captain"] + r["played"]))
+    return {"week": week, "season": rows, "total": owned, "of": len(names),
+            "scale": max((r["captain"] + r["played"] + r["bench"] + r["sold"] for r in rows), default=0) or 1}
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1] if words else ""
+
+
+def _still_going(conn, series: dict[int, list], leaderboard: list[dict], event: int, blanks) -> dict | None:
+    """Runs that are alive, longest for its kind first, with one line a manager and at most two
+    of each kind."""
+    if event < 4:
+        return None
+    names = {r["entry_id"]: r["entry_name"] for r in leaderboard}
+    rows = {(e, r["event"]): r for e in names for r in series.get(e, [])}
+    weeks = range(1, event + 1)
+    avg = {w: statistics.mean(v) for w in weeks if (v := [_net(rows[e, w]) for e in names if (e, w) in rows])}
+    place = {w: _rank_of({e: rows[e, w]["total_points"] or 0 for e in names if (e, w) in rows}) for w in weeks}
+    armband: dict[int, dict[int, str]] = defaultdict(dict)
+    for r in _rows(conn.execute("""SELECT mp.entry_id, mp.event, p.web_name FROM manager_picks mp
+            JOIN players p ON p.id = mp.element WHERE mp.is_captain = 1 AND mp.event <= ?""", (event,))):
+        armband[r["entry_id"]][r["event"]] = r["web_name"]
+    rebuilt = {(r["entry_id"], r["event"]) for r in _rows(conn.execute(
+        "SELECT entry_id, event FROM manager_chips WHERE chip IN ('wildcard', 'freehit')"))}
+
+    def flags(e: int) -> list[tuple[str, int, list]]:
+        mine = [rows[e, w] for w in weeks if (e, w) in rows]
+        ranks = [x["overall_rank"] for x in mine]
+        return [
+            ("captained {}", 4, [armband[e].get(x["event"]) for x in mine]),
+            ("beat the league average", 3, [_net(x) > avg[x["event"]] for x in mine]),
+            ("green arrows", 3, [False] + [bool(a and b and b < a) for a, b in zip(ranks, ranks[1:])]),
+            ("in the top three", 3, [place[x["event"]][e] <= 3 for x in mine]),
+            ("10 or more left on the bench", 3, [(x["points_on_bench"] or 0) >= 10 for x in mine]),
+            ("captain blanked", 3, list(blanks.get(e, []))),
+            ("red arrows", 3, [False] + [bool(a and b and b > a) for a, b in zip(ranks, ranks[1:])]),
+            ("made a transfer", 5, [bool(x["event_transfers"]) or (e, x["event"]) in rebuilt for x in mine]),
+        ]
+
+    def run(seq: list) -> int:
+        return _run([bool(x) and x == seq[-1] for x in seq])
+
+    alive, over = [], []
+    for e in names:
+        for kind, (text, least, seq) in enumerate(flags(e)):
+            if len(seq) < 2:
+                continue
+            n, was = run(seq), run(seq[:-1])
+            row = {"entry_name": names[e], "kind": kind, "bad": kind in (4, 5, 6)}
+            if n >= least:
+                alive.append({**row, "text": text.format(seq[-1]), "weeks": n, "x": n / least})
+            elif was >= least and n <= was:
+                over.append({**row, "text": text.format(seq[-2]), "weeks": was, "x": was / least})
+    alive.sort(key=lambda r: -r["x"])       # stable, so level runs stay in table order
+    over.sort(key=lambda r: -r["x"])
+    out, used, kinds = [], set(), defaultdict(int)
+    for most in (1, 2):                     # the longest of every kind, then the runners-up
+        for r in alive:
+            if r["entry_name"] not in used and kinds[r["kind"]] < most and len(out) < 10:
+                out.append(r)
+                used.add(r["entry_name"])
+                kinds[r["kind"]] += 1
+    out.sort(key=lambda r: -r["weeks"])
+    return {"rows": out, "over": over[:3]} if out else None
+
+
+def _drop_zone(odds: dict[int, float], leaderboard: list[dict]) -> dict | None:
+    """Chance of finishing in the bottom three, for everyone at 1% or more."""
+    rows = [{"entry_name": r["entry_name"], "total": r["total_points"], "pct": 100 * odds[r["entry_id"]]}
+            for r in reversed(leaderboard) if odds.get(r["entry_id"], 0) >= 0.01]
+    rows.sort(key=lambda r: -r["pct"])
+    return {"rows": rows, "live": sum(5 <= r["pct"] <= 95 for r in rows)} if rows else None
+
+
+def _fixing(conn, league_id: int, event: int) -> dict | None:
+    """What a transfer gained over four gameweeks, before hits, by whether the player sold
+    had played 60 minutes in the gameweek before. League-wide only: how much of each a
+    manager does hardly repeats from one half of a season to the next."""
+    pts, mins = {}, {}
+    for r in _rows(conn.execute("SELECT element, event, event_points, minutes FROM v_player_event_points")):
+        pts[r["element"], r["event"]] = r["event_points"] or 0
+        mins[r["element"], r["event"]] = r["minutes"] or 0
+    got: tuple[list, list] = ([], [])
+    now = [0, 0]
+    for r in _rows(conn.execute(f"""
+            SELECT vt.event, vt.element_in AS i, vt.element_out AS o FROM v_real_transfers vt
+            JOIN managers m ON m.entry_id = vt.entry_id
+            WHERE m.league_id = ? AND vt.event BETWEEN 2 AND ?{active_clause(conn)}""", (league_id, event))):
+        fiddle = mins.get((r["o"], r["event"] - 1), 0) >= 60
+        now[fiddle] += r["event"] == event
+        if r["event"] + 3 <= event:
+            got[fiddle].append(sum(pts.get((r["i"], w), 0) - pts.get((r["o"], w), 0)
+                                   for w in range(r["event"], r["event"] + 4)))
+    if min(len(g) for g in got) < 20:
+        return None
+    side = [{"n": len(g), "gain": round(statistics.mean(g), 1),
+             "lost": round(100 * sum(v < 0 for v in g) / len(g))} for g in got]
+    return {"fix": side[0], "fiddle": side[1], "now": now, "last": None}
+
+
+def _watch(conn, leaderboard: list[dict], event: int) -> dict | None:
+    """Next gameweek's matches that split the top five, and the doubts most of us own. Built
+    from the last public line-ups, so moves made since stay private."""
+    top = leaderboard[:5]
+    if len(leaderboard) < 6:
+        return None
+    # A Free Hit team is gone by next week, so look at the one before it.
+    freehit = {r["entry_id"] for r in _rows(conn.execute(
+        "SELECT entry_id FROM manager_chips WHERE chip = 'freehit' AND event = ?", (event,)))}
+    who = {r["entry_id"]: r["player_name"] for r in leaderboard}
+    owners: dict[int, list[int]] = defaultdict(list)
+    for e in who:
+        for r in _rows(conn.execute("SELECT element FROM manager_picks WHERE entry_id = ? AND event = ?",
+                                    (e, event - 1 if e in freehit else event))):
+            owners[r["element"]].append(e)
+    club = {r["id"]: r["short_name"] for r in _rows(conn.execute("SELECT id, short_name FROM teams"))}
+    squad = _rows(conn.execute("""SELECT id, web_name, team_id, status, chance_of_playing_next AS chance,
+                                  COALESCE(ep_next, 0) AS ep FROM players"""))
+    london, order = ZoneInfo("Europe/London"), [r["entry_id"] for r in top]
+    games = []
+    for f in _rows(conn.execute("""SELECT kickoff_time AS ko, team_h, team_a FROM fixtures
+                                   WHERE event = ? AND kickoff_time IS NOT NULL ORDER BY ko, id""", (event + 1,))):
+        split = []
+        for p in squad:
+            has = [e for e in order if e in owners.get(p["id"], [])]
+            if p["team_id"] in (f["team_h"], f["team_a"]) and 0 < len(has) < len(top) and p["ep"] >= 2:
+                few = len(has) * 2 <= len(top)
+                split.append({"name": p["web_name"], "x": p["ep"] * min(len(has), len(top) - len(has)),
+                              "text": _and([who[e] for e in has]) if few else
+                              "all but " + _and([who[e] for e in order if e not in has])})
+        split.sort(key=lambda s: -s["x"])
+        if split:
+            t = datetime.fromisoformat(f["ko"].replace("Z", "+00:00")).astimezone(london)
+            games.append({"when": f"{t:%a} {t:%H:%M}", "game": f"{club[f['team_h']]} v {club[f['team_a']]}",
+                          "players": split[:3], "x": sum(s["x"] for s in split[:3])})
+    keep = sorted(games, key=lambda g: -g["x"])[:6]
+    doubts = [{"name": p["web_name"], "team": club[p["team_id"]], "owners": len(owners[p["id"]]),
+               "text": "suspended" if p["status"] == "s" else
+                       "out" if not p["chance"] else f"{p['chance']}% likely to play"}
+              for p in squad if p["status"] in ("d", "i", "s") and len(owners.get(p["id"], [])) >= 3]
+    doubts.sort(key=lambda p: -p["owners"])
+    return {"games": [g for g in games if g in keep], "doubts": doubts[:6],
+            "top": [{"name": r["player_name"], "gap": (top[0]["total_points"] or 0) - (r["total_points"] or 0)}
+                    for r in top]} if games else None
+
+
+def _heat(values: dict[int, dict[str, float]], cols: list[str], leaderboard: list[dict]) -> list[dict]:
+    """Rows of differences from the league average, shaded by how far off they are."""
+    avg = {c: statistics.mean(values[r["entry_id"]].get(c, 0) for r in leaderboard) for c in cols}
+    diff = {r["entry_id"]: {c: values[r["entry_id"]].get(c, 0) - avg[c] for c in cols} for r in leaderboard}
+    top = max((abs(v) for d in diff.values() for v in d.values()), default=0) or 1
+    return [{"entry_name": r["entry_name"],
+             "cells": [{"c": c, "pts": values[r["entry_id"]].get(c, 0), "diff": round(diff[r["entry_id"]][c]),
+                        "up": diff[r["entry_id"]][c] >= 0,
+                        "shade": round(0.06 + 0.74 * abs(diff[r["entry_id"]][c]) / top, 2)} for c in cols]}
+            for r in leaderboard]
+
+
+def _shape(conn, league_id: int, event: int, leaderboard: list[dict]) -> dict:
+    """Points by position and by club, for players whose points counted, without the captain's
+    double. The club is the one he played for that day, so a January move doesn't rewrite it."""
+    by_pos: dict[int, dict] = defaultdict(lambda: defaultdict(int))
+    by_club: dict[int, dict] = defaultdict(lambda: defaultdict(int))
+    total: dict[str, int] = defaultdict(int)
+    ids = {r["entry_id"] for r in leaderboard}
+    for r in _rows(conn.execute("""
+            SELECT mp.entry_id, p.element_type AS pos, t.short_name AS club, SUM(pg.total_points) AS pts
+            FROM manager_picks mp JOIN managers m ON m.entry_id = mp.entry_id
+            JOIN player_gameweeks pg ON pg.element = mp.element AND pg.event = mp.event
+            JOIN players p ON p.id = mp.element JOIN fixtures f ON f.id = pg.fixture
+            JOIN teams t ON t.id = CASE WHEN pg.was_home THEN f.team_h ELSE f.team_a END
+            WHERE m.league_id = ? AND mp.event <= ? AND mp.multiplier > 0
+            GROUP BY mp.entry_id, pos, club""", (league_id, event))):
+        if r["entry_id"] in ids:
+            by_pos[r["entry_id"]][{1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}.get(r["pos"], "?")] += r["pts"]
+            by_club[r["entry_id"]][r["club"]] += r["pts"]
+            total[r["club"]] += r["pts"]
+    clubs = sorted(total, key=lambda c: -total[c])[:10]
+    pos = ["GK", "DEF", "MID", "FWD"]
+    return {"pos": pos, "by_pos": _heat(by_pos, pos, leaderboard),
+            "clubs": clubs, "by_club": _heat(by_club, clubs, leaderboard)}
+
+
+def _squads(conn, league_id: int, event: int) -> dict[int, dict[int, set[int]]]:
+    """Every manager's fifteen by gameweek, Free Hit weeks left out: that team is only borrowed."""
+    out: dict[int, dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
+    for r in _rows(conn.execute("""
+            SELECT mp.entry_id, mp.event, mp.element FROM manager_picks mp
+            JOIN managers m ON m.entry_id = mp.entry_id
+            WHERE m.league_id = ? AND mp.event <= ? AND NOT EXISTS (
+                SELECT 1 FROM manager_chips c WHERE c.entry_id = mp.entry_id
+                AND c.event = mp.event AND c.chip = 'freehit')""", (league_id, event))):
+        out[r["entry_id"]][r["event"]].add(r["element"])
+    return out
+
+
+def _originals(squads, leaderboard: list[dict], names: dict[int, str]) -> list[dict]:
+    """Who is left from each GW1 squad: never sold, sold and bought back, or gone."""
+    rows = []
+    for r in leaderboard:
+        weeks = squads.get(r["entry_id"], {})
+        if 1 not in weeks:
+            continue
+        now = weeks[max(weeks)]
+        kept = [e for e in weeks[1] if all(e in s for s in weeks.values())]
+        back = [e for e in weeks[1] if e in now and e not in kept]
+        rows.append({"entry_name": r["entry_name"], "kept": len(kept), "back": len(back),
+                     "gone": len(weeks[1]) - len(kept) - len(back),
+                     "names": ", ".join(sorted(names[e] for e in kept)),
+                     "again": ", ".join(sorted(names[e] for e in back))})
+    return sorted(rows, key=lambda r: (-r["kept"], -r["back"]))
+
+
+def _rare(conn, league_id: int, event: int, leaderboard: list[dict]) -> list[dict]:
+    """How many of each eleven at most three of us had, and what those players scored."""
+    ids = {r["entry_id"]: r["entry_name"] for r in leaderboard}
+    owned: dict[tuple, int] = defaultdict(int)
+    played = []
+    for r in _rows(conn.execute("""
+            SELECT v.entry_id, v.event, v.element, v.multiplier, v.raw_points AS pts FROM v_pick_points v
+            JOIN managers m ON m.entry_id = v.entry_id WHERE m.league_id = ? AND v.event <= ?""",
+            (league_id, event))):
+        if r["entry_id"] in ids:
+            owned[r["event"], r["element"]] += 1
+            if r["multiplier"]:
+                played.append(r)
+    got: dict[int, list[int]] = defaultdict(list)
+    weeks: dict[int, set] = defaultdict(set)
+    for r in played:
+        weeks[r["entry_id"]].add(r["event"])
+        if owned[r["event"], r["element"]] <= 3:
+            got[r["entry_id"]].append(r["pts"])
+    rows = [{"entry_name": ids[e], "per_week": len(got[e]) / len(weeks[e]),
+             "avg": statistics.mean(got[e]) if got[e] else None} for e in ids if weeks[e]]
+    return sorted(rows, key=lambda r: -r["per_week"])
+
+
+def _title_calls(conn, league_id: int, event: int, leaderboard: list[dict], inputs, remaining) -> list[dict]:
+    """Captain calls against the crowd that moved the title chance most: the odds as they
+    stood that week, against the odds had the manager gone with the popular captain. Only
+    managers who had him in the squad count, because the others had no such choice."""
+    names = {r["entry_id"]: r["entry_name"] for r in leaderboard}
+    picks: dict[int, dict[int, dict[int, dict]]] = defaultdict(lambda: defaultdict(dict))
+    for r in _rows(conn.execute("""
+            SELECT v.*, p.web_name FROM v_pick_points v JOIN players p ON p.id = v.element
+            JOIN managers m ON m.entry_id = v.entry_id
+            WHERE m.league_id = ? AND v.event BETWEEN ? AND ?""", (league_id, TITLE_ODDS_FROM_GW, event))):
+        if r["entry_id"] in names:
+            picks[r["event"]][r["entry_id"]][r["element"]] = r
+    out = []
+    for ev, teams in picks.items():
+        worn: dict[int, int] = defaultdict(int)
+        for t in teams.values():
+            for r in t.values():
+                worn[r["element"]] += r["is_captain"]
+        crowd = max(worn, key=lambda e: worn[e])
+        totals, losses, record = inputs(ev)
+        real = None
+        for e, t in teams.items():
+            cap = next((r for r in t.values() if r["is_captain"]), None)
+            if not cap or cap["element"] == crowd or crowd not in t or cap["multiplier"] < 2:
+                continue
+            swing = (cap["raw_points"] - t[crowd]["raw_points"]) * (cap["multiplier"] - 1)
+            if not swing or e not in totals:
+                continue
+            real = real or _title_odds(totals, ev, remaining(ev), losses, record)
+            other = _title_odds({**totals, e: totals[e] - swing}, ev, remaining(ev), losses, record)
+            was, now = 100 * other[e]["win"], 100 * real[e]["win"]
+            out.append({"event": ev, "entry_name": names[e], "captain": cap["web_name"],
+                        "crowd": t[crowd]["web_name"], "swing": swing, "was": was, "now": now, "d": now - was})
+    out.sort(key=lambda r: -abs(r["d"]))
+    return [r for i, r in enumerate(out) if (i < 6 or r["event"] == event) and abs(r["d"]) >= 0.5]
+
+
+HABITS = [("pop", "Goes with the popular captain", "% of weeks"), ("sw", "Changes captain", "% of weeks"),
+          ("late", "Transfers in the last 3 hours", "%"), ("moves", "Transfers", "a week"),
+          ("hits", "Hits", "in 10 weeks"), ("rare", "Rare picks in the eleven", "a week"),
+          ("back", "Four or five at the back", "% of weeks"), ("bank", "Money left in the bank", "£m"),
+          ("early", "", ""), ("common", "", "")]     # the last two are used in the test only
+
+
+def _habits(conn, league_id: int, event: int) -> dict[int, dict[str, float]]:
+    """Ten habits a manager: choices, not results."""
+    ids = {r["entry_id"] for r in _rows(conn.execute(
+        f"SELECT entry_id FROM managers WHERE league_id = ?{active_clause(conn)}", (league_id,)))}
+    pos = {r["id"]: r["element_type"] for r in _rows(conn.execute("SELECT id, element_type FROM players"))}
+    eleven, cap = defaultdict(set), {}
+    owned: dict[tuple, int] = defaultdict(int)
+    for r in _rows(conn.execute("SELECT * FROM manager_picks WHERE event <= ?", (event,))):
+        if r["entry_id"] in ids:
+            owned[r["event"], r["element"]] += 1
+            if r["multiplier"]:
+                eleven[r["entry_id"], r["event"]].add(r["element"])
+            if r["is_captain"]:
+                cap[r["entry_id"], r["event"]] = r["element"]
+    crowd = {ev: statistics.mode(c for (_, w), c in cap.items() if w == ev) for ev in {w for _, w in cap}}
+    parse = lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))
+    ends = {r["id"]: parse(r["deadline_time"]) for r in _rows(conn.execute(
+        "SELECT id, deadline_time FROM gameweeks WHERE deadline_time IS NOT NULL"))}
+    before: dict[int, list[float]] = defaultdict(list)
+    for r in _rows(conn.execute("SELECT entry_id, event, time FROM v_real_transfers WHERE event <= ?", (event,))):
+        if r["time"] and r["event"] in ends:
+            before[r["entry_id"]].append((ends[r["event"]] - parse(r["time"])).total_seconds() / 3600)
+    money: dict[int, list[dict]] = defaultdict(list)
+    for r in _rows(conn.execute("SELECT * FROM manager_gameweeks WHERE event <= ?", (event,))):
+        money[r["entry_id"]].append(r)
+    out = {}
+    for e in ids:
+        weeks = sorted(w for x, w in cap if x == e)
+        if len(weeks) < 8 or len(before[e]) < 4:
+            continue
+        n, t = len(weeks), before[e]
+        common = lambda w: statistics.mean(owned[w, x] / len(ids) for x in eleven[e, w])
+        out[e] = {
+            "pop": 100 * sum(cap[e, w] == crowd[w] for w in weeks) / n,
+            "sw": 100 * sum(cap[e, a] != cap[e, b] for a, b in zip(weeks, weeks[1:])) / (n - 1),
+            "late": 100 * sum(h <= 3 for h in t) / len(t), "early": statistics.median(t),
+            "moves": sum(r["event_transfers"] or 0 for r in money[e]) / n,
+            "hits": 10 * sum(r["event_transfers_cost"] or 0 for r in money[e]) / 4 / n,
+            "rare": statistics.mean(sum(owned[w, x] <= 3 for x in eleven[e, w]) for w in weeks),
+            "common": statistics.mean(common(w) for w in weeks if eleven[e, w]),
+            "back": 100 * sum(sum(pos[x] == 2 for x in eleven[e, w]) >= 4 for w in weeks) / n,
+            "bank": statistics.mean((r["bank"] or 0) / 10 for r in money[e])}
+    return out
+
+
+def _line_up(conn, prev_db: Path | None, league_id: int, event: int, leaderboard: list[dict]) -> dict | None:
+    """This season's habits beside last season's, and how many managers last season's habits
+    alone would pick out."""
+    if event < 8 or not prev_db or not Path(prev_db).exists():
+        return None
+    try:
+        from .registry import DEFAULT_REGISTRY, open_registry, prev_entry_translation
+        reg = open_registry(Path(os.environ.get("FPL_REGISTRY", DEFAULT_REGISTRY)))
+        same = prev_entry_translation(reg, league_id)
+        reg.close()
+        old = sqlite3.connect(prev_db)
+        old.row_factory = sqlite3.Row
+        old_league = resolve_prev_league(old, league_id)
+        was = _habits(old, old_league, 38) if old_league else {}
+        old.close()
+    except (sqlite3.Error, ImportError, OSError):
+        return None
+    now = _habits(conn, league_id, event)
+    was = {same[e]: v for e, v in was.items() if same.get(e) in now}
+    if len(was) < 8:
+        return None
+
+    def places(table: dict) -> dict:
+        col = {k: [table[e][k] for e in was] for k, *_ in HABITS}
+        return {e: [(sum(x < table[e][k] for x in col[k]) + sum(x == table[e][k] for x in col[k]) / 2)
+                    / len(was) for k, *_ in HABITS] for e in was}
+    a, b = places(was), places({e: now[e] for e in was})
+    spotted = sum(min(was, key=lambda f: math.dist(a[e], b[f])) == e for e in was)
+    show = [(k, label, unit) for k, label, unit in HABITS if label]
+    ends = {k: (min(v[k] for t in (was, now) for v in t.values()), max(v[k] for t in (was, now) for v in t.values()))
+            for k, *_ in show}
+
+    def dots(v: dict | None) -> list | None:
+        return v and [[round(100 * (v[k] - ends[k][0]) / ((ends[k][1] - ends[k][0]) or 1)),
+                       f"{v[k]:.0f}" if "%" in unit else f"{v[k]:.1f}"] for k, _, unit in show]
+    return {"spotted": spotted, "of": len(was), "habits": [[label, unit] for _, label, unit in show],
+            "managers": [{"id": r["entry_id"], "team": r["entry_name"], "name": r["player_name"],
+                          "now": dots(now[r["entry_id"]]), "was": dots(was.get(r["entry_id"]))}
+                         for r in leaderboard if r["entry_id"] in now]}
+
+
+def _honours(conn, leaderboard: list[dict]) -> dict | None:
+    """Who would have won each past season if today's members had always played together."""
+    start = conn.execute("SELECT MIN(deadline_time) AS d FROM gameweeks").fetchone()["d"] or ""
+    names = {r["entry_id"]: r["player_name"] for r in leaderboard}
+    seasons: dict[str, list[dict]] = defaultdict(list)
+    for r in _rows(conn.execute("SELECT * FROM manager_past_seasons WHERE total_points > 0")):
+        if r["entry_id"] in names and r["season_name"][:4] < start[:4]:
+            seasons[r["season_name"]].append(r)
+    rows, titles = [], defaultdict(int)
+    for s in sorted(seasons, reverse=True):
+        order = sorted(seasons[s], key=lambda r: (-r["total_points"], r["rank"] or math.inf))
+        if len(order) < 5:
+            continue
+        first, second = order[:2]
+        titles[names[first["entry_id"]]] += 1
+        rows.append({"season": s, "winner": names[first["entry_id"]], "points": first["total_points"],
+                     "rank": first["rank"], "of": len(order), "second": names[second["entry_id"]],
+                     "by": first["total_points"] - second["total_points"]})
+    return {"rows": rows, "titles": sorted(titles.items(), key=lambda t: -t[1])} if rows else None
+
+
+def _wrap(conn, squads, series, leaderboard, event: int, last: int, names: dict[int, str],
+          kept: dict[str, dict], before: dict[str, dict], blanks) -> dict | None:
+    """Half-term and end-of-season cards, one set a manager. Facts only."""
+    if event not in (CHIP_HALF, last):
+        return None
+    points: dict[int, dict[int, dict[int, dict]]] = defaultdict(lambda: defaultdict(dict))
+    for r in _rows(conn.execute("SELECT * FROM v_pick_points WHERE event <= ? AND multiplier > 0", (event,))):
+        points[r["entry_id"]][r["event"]][r["element"]] = r
+    ids = [r["entry_id"] for r in leaderboard]
+    place = {w: _rank_of({e: _net(r) for e in ids for r in series.get(e, []) if r["event"] == w})
+             for w in range(1, event + 1)}
+    s_ = lambda k: "" if k == 1 else "s"
+    # Nearly everyone's answer is the same man, so he is left out of the guessing.
+    used: dict[int, int] = defaultdict(int)
+    for e in ids:
+        for week in points[e].values():
+            for el in week:
+                used[el] += 1
+    star = max(used, key=lambda x: used[x]) if used else None
+    out = {}
+    for row in leaderboard:
+        e, mine, cards = row["entry_id"], series.get(row["entry_id"], []), []
+        if not mine:
+            continue
+        starts: dict[int, list[int]] = defaultdict(list)
+        for week in points[e].values():
+            for el, r in week.items():
+                if el != star:
+                    starts[el].append(r["effective_points"])
+        if starts:
+            el = max(starts, key=lambda x: (len(starts[x]), sum(starts[x])))
+            cards.append([f"{names[star]} aside, who did you play most?", names[el],
+                          f"{len(starts[el])} of {len(mine)} gameweeks, {sum(starts[el])} points for you", True])
+        best = max(mine, key=_net)
+        cards.append(["Your best week", f"GW{best['event']}: {_net(best)}",
+                      f"{_ordinal(place[best['event']][e])} of {len(place[best['event']])} that week", False])
+        caps = [(r["effective_points"], w, r["element"]) for w, week in points[e].items()
+                for r in week.values() if r["multiplier"] > 1]
+        if caps:
+            pts, w, el = max(caps)
+            n = sum(blanks.get(e, []))
+            cards.append(["Your best armband", f"{names[el]}, {pts}", f"GW{w}. Captain blanks so far: {n}", False])
+        weeks, joined = sorted(squads.get(e, {})), {}
+        for a, b in zip(weeks, weeks[1:]):
+            for el in squads[e][b] - squads[e][a]:
+                stay = 0
+                for w in range(b, event + 1):
+                    if w in squads[e] and el not in squads[e][w]:
+                        break
+                    if w in squads[e]:
+                        stay += points[e][w].get(el, {"effective_points": 0})["effective_points"]
+                joined[el, b] = stay
+        if joined:
+            (el, w), pts = max(joined.items(), key=lambda kv: kv[1])
+            cards.append(["Your best signing", names[el], f"{pts} points for you since GW{w}"
+                          if el in squads[e][weeks[-1]] else f"{pts} points for you from GW{w}", False])
+        k = kept.get(row["entry_name"])
+        if k and (k["value"] or 0) > 0:
+            cards.append(["The one that got away", k["pick"], f"{k['value']} points since you sold him in GW{k['sold_gw']}", False])
+        b = before.get(row["entry_name"])
+        if b:
+            d = b["delta"]
+            cards.append(["You v you last season", f"{d:+d} point{s_(abs(d))}",
+                          f"{_ordinal(b['this_rank'])} now, {_ordinal(b['last_rank'])} at this stage last season", False])
+        out[e] = cards
+    return {"title": "The Halfway Wrap" if event != last else "The Season Wrap", "cards": out}
+
+
 def _me_cards(series, leaderboard, stand, chips_left, by_name: dict[str, dict], blanks) -> dict:
     """Five lines for each manager: good news first, then the rival, then the tease. All of it
     is public FPL data. ``by_name`` maps a table's name to {entry_name: row}."""
@@ -3179,10 +3684,12 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     # --- Title odds (shown in the leaderboard), and how they moved this week ---
     season_gws = conn.execute("SELECT MAX(id) AS m FROM gameweeks").fetchone()["m"] or event
     show_title_odds = TITLE_ODDS_FROM_GW <= event < season_gws
+    drop: dict[int, float] = {}
+    title_calls: list[dict] = []
     if show_title_odds:
         record = _past_records(conn, [r["entry_id"] for r in leaderboard])
 
-        def odds_after(ev: int) -> dict[int, dict]:
+        def odds_inputs(ev: int) -> tuple:
             totals = {r["entry_id"]: r["total_points"] or 0 for r in _rows(conn.execute("""
                 SELECT mg.entry_id, mg.total_points FROM manager_gameweeks mg
                 JOIN managers m ON m.entry_id = mg.entry_id
@@ -3190,11 +3697,21 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
             """, (league_id, ev)))}
             losses = {eid: statistics.mean(weeks) for eid, by_ev in captain_loss.items()
                       if (weeks := [v for w, v in by_ev.items() if w <= ev])}
+            return totals, losses, record
+
+        def odds_after(ev: int) -> dict[int, dict]:
+            totals, losses, record = odds_inputs(ev)
             # The table's own first place, so a tie at the top follows FPL's tie-break.
             first = leaderboard[0]["entry_id"] if ev == event and leaderboard else None
+            if ev == event:     # the same sum upside down gives the bottom three
+                down = _title_odds({e: -t for e, t in totals.items()}, ev, season_gws - ev,
+                                   {e: -v for e, v in losses.items()}, {e: -v for e, v in record.items()})
+                drop.update({e: o["top3"] for e, o in down.items()})
             return _title_odds(totals, ev, season_gws - ev, losses, record, first)
 
         now, before = odds_after(event), odds_after(event - 1)
+        title_calls = _title_calls(conn, league_id, event, leaderboard, odds_inputs,
+                                   lambda ev: season_gws - ev)
         for r in leaderboard:
             o, b = now.get(r["entry_id"]), before.get(r["entry_id"])
             r["odds_win"] = o["win"] * 100 if o else None
@@ -3945,13 +4462,39 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     chips_left = _chips_left(conn, leaderboard, event, season_gws)
 
     active = {e: series[e] for e in race_ids if series.get(e)}
+    squads = _squads(conn, league_id, event)
+    web_names = {r["id"]: r["web_name"] for r in _rows(conn.execute("SELECT id, web_name FROM players"))}
+    kept_by_team = {r["entry_name"]: r for r in should_kept}
+    fixing = _fixing(conn, league_id, event)
+    if fixing and prev_db and Path(prev_db).exists():
+        try:
+            old = sqlite3.connect(prev_db)
+            old.row_factory = sqlite3.Row
+            old_league = resolve_prev_league(old, league_id)
+            fixing["last"] = _fixing(old, old_league, 38) if old_league else None
+            old.close()
+        except sqlite3.Error:
+            pass
     me = _me_cards(active, leaderboard, stand, chips_left, {
         "donothing": {r["entry_name"]: r for r in donothing},
         "perfect": {r["entry_name"]: r for r in perfect_you},
-        "kept": {r["entry_name"]: r for r in should_kept}}, blanks)
+        "kept": kept_by_team}, blanks)
 
     return {
         "me": me,
+        "who_had": _who_had(conn, league_id, event, leaderboard),
+        "still_going": _still_going(conn, active, leaderboard, event, blanks),
+        "drop_zone": _drop_zone(drop, leaderboard),
+        "fixing": fixing,
+        "title_calls": title_calls,
+        "shape": _shape(conn, league_id, event, leaderboard),
+        "originals": _originals(squads, leaderboard, web_names) if event >= 2 else [],
+        "rare": _rare(conn, league_id, event, leaderboard),
+        "line_up": _line_up(conn, prev_db, league_id, event, leaderboard),
+        "honours": _honours(conn, leaderboard),
+        "wrap": _wrap(conn, squads, active, leaderboard, event, season_gws, web_names, kept_by_team,
+                      {r["team"]: r for r in (last_season or {}).get("managers", [])}, blanks),
+        "watch": _watch(conn, leaderboard, event) if show_crystal else None,
         "stand": stand,
         "weekend": weekend,
         "form_book": _form_book(active, leaderboard, event),

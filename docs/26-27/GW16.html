@@ -551,6 +551,44 @@
   .wk-story { list-style: none; margin: 10px 0 18px; }
   .wk-story li { display: flex; gap: 10px; padding: 5px 0; font-size: 12px; border-top: 1px solid var(--border); }
   .wk-story li span { flex: 0 0 66px; color: var(--muted); }
+  @media (min-width: 900px) { .watch { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 28px; } }
+  .watch li div div { font-weight: 400; margin-top: 2px; }
+  .watch li div .muted { flex: none; color: var(--muted); }
+  .had td, .had th { padding-left: 6px; padding-right: 6px; }
+  .had-note { font-size: 11px; color: var(--muted); }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .legend-row i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 28px; margin: 4px 0 12px; }
+  .run-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text); }
+  .run-top strong, .run-top b { color: var(--strong); }
+  .run-dots { display: flex; gap: 3px; margin-top: 5px; }
+  .run-dots i { flex: 0 1 16px; height: 8px; border-radius: 2px; background: var(--green); }
+  .bar-in { position: absolute; left: 6px; top: 0; line-height: 22px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.8); }
+  .bar-in.out { left: 20%; margin-left: 6px; color: var(--text); text-shadow: none; }
+  .origs, .lu { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 28px; margin: 4px 0 18px; }
+  .orig-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--strong); }
+  .orig-dots { display: flex; gap: 4px; margin: 4px 0 2px; }
+  .orig-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--border); vertical-align: -2px; }
+  .orig-dot.in { background: var(--green); }
+  .orig-dot.again { background: none; box-shadow: inset 0 0 0 3px var(--green); }
+  .lu-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+  .lu-top strong { color: var(--strong); }
+  .lu-line { position: relative; height: 2px; margin: 12px 7px 8px; background: var(--border); }
+  .lu-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--line-you); vertical-align: -2px; }
+  .lu-dot.was { background: var(--card); box-shadow: inset 0 0 0 2px var(--muted); }
+  .lu-line .lu-dot { position: absolute; top: -5px; margin-left: -6px; }
+  .wrap-card { margin-top: 10px; }
+  .wrap-face { min-height: 128px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; text-align: center; }
+  .wrap-face [hidden] { display: none; }
+  .wrap-q { font-size: 13px; color: var(--muted); }
+  .wrap-a { font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--strong); }
+  .wrap-s { font-size: 13px; color: var(--text); }
+  .wrap-row { display: flex; justify-content: space-between; align-items: center; }
+  .wrap-row .vt-tab { margin: 0; }
+  .wrap-row .vt-tab:disabled { opacity: .35; cursor: default; }
+  .wrap-count { font-size: 12px; color: var(--muted); }
+  .run.bad .run-dots i { background: #f39c12; }
+  .run-over { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-bottom: 18px; }
   .wk-story li.lead { font-weight: 700; color: var(--strong); }
   .wk-table th, .wk-table td { text-align: center; }
   .wk-table th:first-child, .wk-table td:first-child { text-align: left; }
@@ -743,7 +781,7 @@
         
       </td>
     </tr>
-    <tr><td>Generated:</td><td>2026-12-23 07:45 UTC</td></tr>
+    <tr><td>Generated:</td><td>2026-12-23 08:26 UTC</td></tr>
   </table>
 </div>
 
@@ -756,6 +794,7 @@
       <option value="663525">2UCL &gt; Arsenal ☆☆ (Aman Sharma)</option><option value="1371944">Ampaloi FC (Panagiotis Pyrgas)</option><option value="59457">Anti Algo FPL (Amit Putty)</option><option value="3198222">Artetecture (Kelvin Ampene)</option><option value="39248">Bluehomie (YouTube) (Bluehomie -YouTube-)</option><option value="848041">Calafiori Dreamin&#39; (Evros Stephanou)</option><option value="6033716">It was actually Eze (Jay Curtis)</option><option value="2970012">LUCEROS (Claude-Noel Tamakloe)</option><option value="5399674">Martin&#39;s Team (Martin Borizanov)</option><option value="2332168">North London Forever (ALEXIS DRITSAS)</option><option value="37784">Pamparam ⭐️⭐️⭐️ (Milen Kindekov)</option><option value="250340">Papua New Quinney (Adam Quinney)</option><option value="33354">Project X (Nnaemeka Ezugwu)</option><option value="18674">Quantum of Tzolis (Akash Patel)</option><option value="8907">Releven Tigers FC (Stephen Rudd)</option><option value="3353600">Rice to meet you (Darius Goodarzi)</option><option value="647222">RLN ⭐️ (Sunny Sharma)</option><option value="6046918">RV&#39;s Red Devils (Rahul Vahi)</option><option value="2154102">Skill McGill (Kartar Gill)</option><option value="44716">Son of a Doge � (M B)</option><option value="983354">Sporting Club MarRow (Kris McCarthy)</option><option value="2473838">TODHFODH FC (Sahil Vora)</option><option value="3170010">Vigtorious (Vignesh Ramesh)</option>
     </select></div>
   <div class="me-card" id="me-card" hidden></div>
+  
 </div>
 
 
@@ -797,6 +836,18 @@
     <div class="hdr-sub">TML &mdash; GW16</div>
   </div>
 
+  <div class="vt">
+  
+<div class="vt-tabs" role="group" aria-label="Hall of Fame view">
+  <button type="button" class="vt-tab" data-view="awards">Awards</button><button type="button" class="vt-tab" data-view="runs">Still Going</button>
+</div>
+
+  <div class="vt-pane" data-pane="runs">
+    <p class="stat-note">Runs that are still alive, in gameweeks. One line a manager. A captain blank is 3 points or fewer. Will they last another week?</p>
+    <div class="runs"><div class="run"><div class="run-top"><span><strong>Artetecture</strong> captained Haaland</span><b>16</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>Bluehomie (YouTube)</strong> in the top three</span><b>11</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run bad"><div class="run-top"><span><strong>North London Forever</strong> 10 or more left on the bench</span><b>10</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>Martin&#39;s Team</strong> captained Haaland</span><b>10</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>Calafiori Dreamin&#39;</strong> made a transfer</span><b>9</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>Pamparam ⭐️⭐️⭐️</strong> in the top three</span><b>9</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>RLN ⭐️</strong> beat the league average</span><b>5</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="run bad"><div class="run-top"><span><strong>Releven Tigers FC</strong> red arrows</span><b>5</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="run"><div class="run-top"><span><strong>2UCL &gt; Arsenal ☆☆</strong> green arrows</span><b>3</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i></div></div><div class="run bad"><div class="run-top"><span><strong>Project X</strong> captain blanked</span><b>3</b></div><div class="run-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div>
+    <p class="run-over"><strong>Ended this week:</strong> Calafiori Dreamin&#39;, red arrows (8); Releven Tigers FC, captain blanked (8); Son of a Doge �, made a transfer (7).</p>
+  </div>
+  <div class="vt-pane on" data-pane="awards">
   <div class="cards-row cards-3">
     
 
@@ -1156,6 +1207,8 @@
   
 </div>
 
+  </div>
+  </div>
   </div>
 </div>
 
@@ -2901,7 +2954,7 @@
   <div class="vt">
   
 <div class="vt-tabs" role="group" aria-label="Title race view">
-  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="chart">Chart</button><button type="button" class="vt-tab" data-view="laps">Time on top</button>
+  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="chart">Chart</button><button type="button" class="vt-tab" data-view="laps">Time on top</button><button type="button" class="vt-tab" data-view="calls">Big calls</button>
 </div>
 
   <div class="vt-pane" data-pane="chart">
@@ -2928,6 +2981,17 @@
     <div class="bar-row"><span class="bar-label">RLN ⭐️</span><div class="bar-track"><div class="bar-fill green" style="width:1.5%"></div></div><span class="bar-val">1</span></div>
     <div class="bar-row"><span class="bar-label">Calafiori Dreamin&#39;</span><div class="bar-track"><div class="bar-fill green" style="width:1.5%"></div></div><span class="bar-val">1</span></div>
     </div>
+  </div>
+  <div class="vt-pane" data-pane="calls">
+    <p class="stat-note">The Pick That Moved the Title: the captains picked over the popular choice that shifted someone's title chance most since GW6. "Without" is the chance they would have had that week with the popular captain. They had to own both. Hindsight, not skill.</p>
+    <div class="table-wrap"><table class="had"><thead><tr><th class="ctr">GW</th><th>Captain</th><th class="num">Points</th><th class="num">Without</th><th class="num">With</th></tr></thead><tbody>
+    <tr><td class="ctr">10</td><td><strong>Barry</strong>, not Haaland<div class="had-note">Bluehomie (YouTube)</div></td><td class="num bold pos">+14</td><td class="num muted">33%</td><td class="num bold">44%</td></tr>
+    <tr><td class="ctr">6</td><td><strong>De Cuyper</strong>, not Haaland<div class="had-note">Bluehomie (YouTube)</div></td><td class="num bold pos">+9</td><td class="num muted">16%</td><td class="num bold">21%</td></tr>
+    <tr><td class="ctr">13</td><td><strong>Palmer</strong>, not Haaland<div class="had-note">Bluehomie (YouTube)</div></td><td class="num bold neg">-6</td><td class="num muted">36%</td><td class="num bold">32%</td></tr>
+    <tr><td class="ctr bold">16</td><td><strong>Groß</strong>, not Haaland<div class="had-note">Pamparam ⭐️⭐️⭐️</div></td><td class="num bold neg">-5</td><td class="num muted">31%</td><td class="num bold">28%</td></tr>
+    <tr><td class="ctr">12</td><td><strong>Calvert-Lewin</strong>, not N.Jackson<div class="had-note">Pamparam ⭐️⭐️⭐️</div></td><td class="num bold pos">+5</td><td class="num muted">21%</td><td class="num bold">24%</td></tr>
+    <tr><td class="ctr">14</td><td><strong>Barnes</strong>, not Haaland<div class="had-note">Bluehomie (YouTube)</div></td><td class="num bold neg">-4</td><td class="num muted">31%</td><td class="num bold">28%</td></tr>
+    </tbody></table></div>
   </div>
   <div class="vt-pane on" data-pane="table">
   <p class="stat-note">League-rank history: time spent on top, the peak, and how far they fell from it.</p>
@@ -3175,6 +3239,25 @@
   </div>
   </div>
   </div>
+
+  
+  <h3 class="sub-title">The Drop Zone</h3>
+  <p class="stat-note">Chance of finishing in the bottom three. 8 managers could still go either way. The same method as the title odds, turned upside down and tested on last season's table. An estimate, and one good chip can move it. Anyone missing is under 1%.</p>
+  <div class="bar-chart">
+  <div class="bar-row"><span class="bar-label">Releven Tigers FC</span><div class="bar-track"><div class="bar-fill red" style="width:94.1%"></div></div><span class="bar-val">94%</span></div>
+  <div class="bar-row"><span class="bar-label">Ampaloi FC</span><div class="bar-track"><div class="bar-fill red" style="width:54.9%"></div></div><span class="bar-val">55%</span></div>
+  <div class="bar-row"><span class="bar-label">RV&#39;s Red Devils</span><div class="bar-track"><div class="bar-fill red" style="width:37.1%"></div></div><span class="bar-val">37%</span></div>
+  <div class="bar-row"><span class="bar-label">Sporting Club MarRow</span><div class="bar-track"><div class="bar-fill red" style="width:35.0%"></div></div><span class="bar-val">35%</span></div>
+  <div class="bar-row"><span class="bar-label">Vigtorious</span><div class="bar-track"><div class="bar-fill red" style="width:24.4%"></div></div><span class="bar-val">24%</span></div>
+  <div class="bar-row"><span class="bar-label">North London Forever</span><div class="bar-track"><div class="bar-fill red" style="width:19.8%"></div></div><span class="bar-val">20%</span></div>
+  <div class="bar-row"><span class="bar-label">Papua New Quinney</span><div class="bar-track"><div class="bar-fill red" style="width:11.8%"></div></div><span class="bar-val">12%</span></div>
+  <div class="bar-row"><span class="bar-label">Project X</span><div class="bar-track"><div class="bar-fill red" style="width:11.0%"></div></div><span class="bar-val">11%</span></div>
+  <div class="bar-row"><span class="bar-label">TODHFODH FC</span><div class="bar-track"><div class="bar-fill red" style="width:3.3%"></div></div><span class="bar-val">3%</span></div>
+  <div class="bar-row"><span class="bar-label">LUCEROS</span><div class="bar-track"><div class="bar-fill red" style="width:3.0%"></div></div><span class="bar-val">3%</span></div>
+  <div class="bar-row"><span class="bar-label">Calafiori Dreamin&#39;</span><div class="bar-track"><div class="bar-fill red" style="width:1.9%"></div></div><span class="bar-val">2%</span></div>
+  <div class="bar-row"><span class="bar-label">Artetecture</span><div class="bar-track"><div class="bar-fill red" style="width:1.8%"></div></div><span class="bar-val">2%</span></div>
+  </div>
+  
 </div>
 
 
@@ -3251,6 +3334,13 @@
     <div>
       
       <h3 class="sub-title">Top FPL Scorers &mdash; GW16</h3>
+      <div class="vt">
+      
+<div class="vt-tabs" role="group" aria-label="Top scorers view">
+  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="had">Who had him?</button><button type="button" class="vt-tab" data-view="season">Season hauls</button>
+</div>
+
+      <div class="vt-pane on" data-pane="table">
       <div class="table-wrap">
       <table>
         <thead><tr><th style="width:28px">#</th><th>Player</th><th>Team</th><th class="num">Points</th></tr></thead>
@@ -3270,6 +3360,52 @@
           
         </tbody>
       </table>
+      </div>
+      </div>
+      <div class="vt-pane" data-pane="had">
+        <p class="stat-note">Everyone who scored 10 or more, and how many of the 23 of us it helped. "Played" includes substitutes who came on and Bench Boosts.</p>
+        <div class="table-wrap"><table class="had"><thead><tr><th>Player</th><th class="num">Pts</th><th class="num">Captain</th><th class="num">Played</th><th class="num">Bench</th><th class="num">Without</th></tr></thead><tbody>
+        <tr><td><strong>Barnes</strong> <span class="muted">NEW</span></td><td class="num bold">18</td><td class="num muted">–</td><td class="num">7</td><td class="num neg">3</td><td class="num muted">13</td></tr>
+        <tr><td><strong>Gomez</strong> <span class="muted">BHA</span><div class="had-note">on the bench for Nnaemeka Ezugwu</div></td><td class="num bold">16</td><td class="num muted">–</td><td class="num muted">–</td><td class="num neg">1</td><td class="num muted">22</td></tr>
+        <tr><td><strong>Alysson</strong> <span class="muted">AVL</span><div class="had-note">nobody had him</div></td><td class="num bold">15</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">23</td></tr>
+        <tr><td><strong>B.Fernandes</strong> <span class="muted">MUN</span><div class="had-note">only Rahul Vahi and Stephen Rudd</div></td><td class="num bold">15</td><td class="num muted">–</td><td class="num">2</td><td class="num muted">–</td><td class="num muted">21</td></tr>
+        <tr><td><strong>Gakpo</strong> <span class="muted">LIV</span><div class="had-note">nobody had him</div></td><td class="num bold">15</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">23</td></tr>
+        <tr><td><strong>De Cuyper</strong> <span class="muted">BHA</span></td><td class="num bold">14</td><td class="num muted">–</td><td class="num">21</td><td class="num muted">–</td><td class="num muted">2</td></tr>
+        <tr><td><strong>Haaland</strong> <span class="muted">MCI</span></td><td class="num bold">13</td><td class="num">19</td><td class="num">3</td><td class="num muted">–</td><td class="num muted">1</td></tr>
+        <tr><td><strong>Osorio</strong> <span class="muted">CRY</span><div class="had-note">nobody had him</div></td><td class="num bold">13</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">23</td></tr>
+        <tr><td><strong>Calvert-Lewin</strong> <span class="muted">LEE</span></td><td class="num bold">11</td><td class="num muted">–</td><td class="num">7</td><td class="num neg">1</td><td class="num muted">15</td></tr>
+        <tr><td><strong>James</strong> <span class="muted">LEE</span><div class="had-note">nobody had him</div></td><td class="num bold">11</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">–</td><td class="num muted">23</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="vt-pane" data-pane="season">
+        <p class="stat-note">95 scores of 10 or more this season by a player one of us owned. The number is how many counted for you. "Just sold" means sold in the four gameweeks up to the haul, Wildcards and Free Hits aside.</p>
+        <div class="legend-row"><span><i class="bar-seg captain"></i>Captain</span><span><i class="bar-seg tx-gain"></i>Played</span><span><i class="bar-seg tx-loss"></i>On the bench</span><span><i class="bar-seg hits"></i>Just sold</span></div>
+        <div class="bar-chart">
+        <div class="bar-row"><span class="bar-label">Pamparam ⭐️⭐️⭐️</span><div class="bar-track"><div class="bar-stack" style="width:100.0%"><div class="bar-seg captain" style="flex:2" title="Captain: 2"></div><div class="bar-seg tx-gain" style="flex:28" title="Played: 28"></div><div class="bar-seg tx-loss" style="flex:4" title="On the bench: 4"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">30</span></div>
+        <div class="bar-row"><span class="bar-label">It was actually Eze</span><div class="bar-track"><div class="bar-stack" style="width:100.0%"><div class="bar-seg captain" style="flex:6" title="Captain: 6"></div><div class="bar-seg tx-gain" style="flex:20" title="Played: 20"></div><div class="bar-seg tx-loss" style="flex:4" title="On the bench: 4"></div><div class="bar-seg hits" style="flex:6" title="Just sold: 6"></div></div></div><span class="bar-val">26</span></div>
+        <div class="bar-row"><span class="bar-label">Anti Algo FPL</span><div class="bar-track"><div class="bar-stack" style="width:83.3%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:22" title="Played: 22"></div><div class="bar-seg tx-loss" style="flex:2" title="On the bench: 2"></div><div class="bar-seg hits" style="flex:3" title="Just sold: 3"></div></div></div><span class="bar-val">25</span></div>
+        <div class="bar-row"><span class="bar-label">2UCL &gt; Arsenal ☆☆</span><div class="bar-track"><div class="bar-stack" style="width:77.8%"><div class="bar-seg captain" style="flex:4" title="Captain: 4"></div><div class="bar-seg tx-gain" style="flex:21" title="Played: 21"></div><div class="bar-seg tx-loss" style="flex:1" title="On the bench: 1"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">25</span></div>
+        <div class="bar-row"><span class="bar-label">Son of a Doge �</span><div class="bar-track"><div class="bar-stack" style="width:83.3%"><div class="bar-seg captain" style="flex:4" title="Captain: 4"></div><div class="bar-seg tx-gain" style="flex:20" title="Played: 20"></div><div class="bar-seg tx-loss" style="flex:3" title="On the bench: 3"></div><div class="bar-seg hits" style="flex:3" title="Just sold: 3"></div></div></div><span class="bar-val">24</span></div>
+        <div class="bar-row"><span class="bar-label">Artetecture</span><div class="bar-track"><div class="bar-stack" style="width:72.2%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:21" title="Played: 21"></div><div class="bar-seg tx-loss" style="flex:1" title="On the bench: 1"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">24</span></div>
+        <div class="bar-row"><span class="bar-label">Skill McGill</span><div class="bar-track"><div class="bar-stack" style="width:83.3%"><div class="bar-seg captain" style="flex:5" title="Captain: 5"></div><div class="bar-seg tx-gain" style="flex:18" title="Played: 18"></div><div class="bar-seg tx-loss" style="flex:2" title="On the bench: 2"></div><div class="bar-seg hits" style="flex:5" title="Just sold: 5"></div></div></div><span class="bar-val">23</span></div>
+        <div class="bar-row"><span class="bar-label">Martin&#39;s Team</span><div class="bar-track"><div class="bar-stack" style="width:83.3%"><div class="bar-seg captain" style="flex:4" title="Captain: 4"></div><div class="bar-seg tx-gain" style="flex:19" title="Played: 19"></div><div class="bar-seg tx-loss" style="flex:5" title="On the bench: 5"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">23</span></div>
+        <div class="bar-row"><span class="bar-label">Project X</span><div class="bar-track"><div class="bar-stack" style="width:77.8%"><div class="bar-seg captain" style="flex:2" title="Captain: 2"></div><div class="bar-seg tx-gain" style="flex:21" title="Played: 21"></div><div class="bar-seg tx-loss" style="flex:3" title="On the bench: 3"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">23</span></div>
+        <div class="bar-row"><span class="bar-label">RV&#39;s Red Devils</span><div class="bar-track"><div class="bar-stack" style="width:77.8%"><div class="bar-seg captain" style="flex:2" title="Captain: 2"></div><div class="bar-seg tx-gain" style="flex:21" title="Played: 21"></div><div class="bar-seg hits" style="flex:5" title="Just sold: 5"></div></div></div><span class="bar-val">23</span></div>
+        <div class="bar-row"><span class="bar-label">Rice to meet you</span><div class="bar-track"><div class="bar-stack" style="width:72.2%"><div class="bar-seg captain" style="flex:5" title="Captain: 5"></div><div class="bar-seg tx-gain" style="flex:16" title="Played: 16"></div><div class="bar-seg tx-loss" style="flex:5" title="On the bench: 5"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">Quantum of Tzolis</span><div class="bar-track"><div class="bar-stack" style="width:66.7%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:18" title="Played: 18"></div><div class="bar-seg tx-loss" style="flex:1" title="On the bench: 1"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">RLN ⭐️</span><div class="bar-track"><div class="bar-stack" style="width:69.4%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:18" title="Played: 18"></div><div class="bar-seg tx-loss" style="flex:3" title="On the bench: 3"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">Calafiori Dreamin&#39;</span><div class="bar-track"><div class="bar-stack" style="width:86.1%"><div class="bar-seg captain" style="flex:4" title="Captain: 4"></div><div class="bar-seg tx-gain" style="flex:17" title="Played: 17"></div><div class="bar-seg tx-loss" style="flex:9" title="On the bench: 9"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">TODHFODH FC</span><div class="bar-track"><div class="bar-stack" style="width:80.6%"><div class="bar-seg captain" style="flex:4" title="Captain: 4"></div><div class="bar-seg tx-gain" style="flex:17" title="Played: 17"></div><div class="bar-seg tx-loss" style="flex:3" title="On the bench: 3"></div><div class="bar-seg hits" style="flex:5" title="Just sold: 5"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">North London Forever</span><div class="bar-track"><div class="bar-stack" style="width:80.6%"><div class="bar-seg captain" style="flex:5" title="Captain: 5"></div><div class="bar-seg tx-gain" style="flex:16" title="Played: 16"></div><div class="bar-seg tx-loss" style="flex:7" title="On the bench: 7"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">Releven Tigers FC</span><div class="bar-track"><div class="bar-stack" style="width:75.0%"><div class="bar-seg captain" style="flex:2" title="Captain: 2"></div><div class="bar-seg tx-gain" style="flex:19" title="Played: 19"></div><div class="bar-seg tx-loss" style="flex:2" title="On the bench: 2"></div><div class="bar-seg hits" style="flex:4" title="Just sold: 4"></div></div></div><span class="bar-val">21</span></div>
+        <div class="bar-row"><span class="bar-label">Bluehomie (YouTube)</span><div class="bar-track"><div class="bar-stack" style="width:63.9%"><div class="bar-seg captain" style="flex:6" title="Captain: 6"></div><div class="bar-seg tx-gain" style="flex:14" title="Played: 14"></div><div class="bar-seg tx-loss" style="flex:2" title="On the bench: 2"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">20</span></div>
+        <div class="bar-row"><span class="bar-label">Papua New Quinney</span><div class="bar-track"><div class="bar-stack" style="width:83.3%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:17" title="Played: 17"></div><div class="bar-seg tx-loss" style="flex:6" title="On the bench: 6"></div><div class="bar-seg hits" style="flex:4" title="Just sold: 4"></div></div></div><span class="bar-val">20</span></div>
+        <div class="bar-row"><span class="bar-label">LUCEROS</span><div class="bar-track"><div class="bar-stack" style="width:72.2%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:16" title="Played: 16"></div><div class="bar-seg tx-loss" style="flex:7" title="On the bench: 7"></div></div></div><span class="bar-val">19</span></div>
+        <div class="bar-row"><span class="bar-label">Sporting Club MarRow</span><div class="bar-track"><div class="bar-stack" style="width:66.7%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:16" title="Played: 16"></div><div class="bar-seg tx-loss" style="flex:2" title="On the bench: 2"></div><div class="bar-seg hits" style="flex:3" title="Just sold: 3"></div></div></div><span class="bar-val">19</span></div>
+        <div class="bar-row"><span class="bar-label">Vigtorious</span><div class="bar-track"><div class="bar-stack" style="width:63.9%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:14" title="Played: 14"></div><div class="bar-seg tx-loss" style="flex:4" title="On the bench: 4"></div><div class="bar-seg hits" style="flex:2" title="Just sold: 2"></div></div></div><span class="bar-val">17</span></div>
+        <div class="bar-row"><span class="bar-label">Ampaloi FC</span><div class="bar-track"><div class="bar-stack" style="width:55.6%"><div class="bar-seg captain" style="flex:3" title="Captain: 3"></div><div class="bar-seg tx-gain" style="flex:13" title="Played: 13"></div><div class="bar-seg tx-loss" style="flex:3" title="On the bench: 3"></div><div class="bar-seg hits" style="flex:1" title="Just sold: 1"></div></div></div><span class="bar-val">16</span></div>
+        </div>
+      </div>
       </div>
       
 
@@ -8091,6 +8227,13 @@
   <div class="section-right">Gameweek 16</div>
 </div>
 
+  
+  <h3 class="sub-title">What to Watch in GW17</h3>
+  <p class="stat-note">The matches that split the top five: Milen Kindekov, Jay Curtis (&minus;5), Bluehomie -YouTube- (&minus;5), Amit Putty (&minus;27), M B (&minus;36). Players only some of them have, going by the GW16 teams, so new transfers don't count. Times are UK.</p>
+  <ul class="wk-story watch"><li><span>Sat 12:30</span><div><strong>AVL v LEE</strong><div>Calvert-Lewin: <span class="muted">Milen Kindekov and Jay Curtis</span></div><div>N.Jackson: <span class="muted">all but Amit Putty and M B</span></div><div>Manzambi: <span class="muted">Milen Kindekov</span></div></div></li><li><span>Sat 15:00</span><div><strong>FUL v BHA</strong><div>Verbruggen: <span class="muted">Amit Putty and M B</span></div><div>Vuskovic: <span class="muted">all but Amit Putty and M B</span></div><div>Groß: <span class="muted">all but Bluehomie -YouTube-</span></div></div></li><li><span>Sat 15:00</span><div><strong>TOT v BOU</strong><div>Silva: <span class="muted">all but Milen Kindekov and M B</span></div><div>Tavernier: <span class="muted">all but Bluehomie -YouTube- and Amit Putty</span></div><div>Hill: <span class="muted">Milen Kindekov</span></div></div></li><li><span>Sat 17:30</span><div><strong>HUL v LIV</strong><div>Wirtz: <span class="muted">all but Bluehomie -YouTube- and Amit Putty</span></div><div>Tzolakis: <span class="muted">Milen Kindekov</span></div><div>Szoboszlai: <span class="muted">Jay Curtis</span></div></div></li><li><span>Sat 20:00</span><div><strong>NEW v MCI</strong><div>Barnes: <span class="muted">all but Milen Kindekov and Amit Putty</span></div><div>Gvardiol: <span class="muted">Jay Curtis and M B</span></div></div></li><li><span>Sun 19:00</span><div><strong>CRY v ARS</strong><div>Ødegaard: <span class="muted">Milen Kindekov and Amit Putty</span></div><div>Raya: <span class="muted">Jay Curtis and Bluehomie -YouTube-</span></div><div>Gabriel: <span class="muted">Milen Kindekov</span></div></div></li></ul>
+  <p class="stat-note"><strong>Doubts:</strong> Davis (IPS), 75% likely to play, in 3 of our teams. Check again before the deadline.</p>
+  <h3 class="sub-title">Projected Points</h3>
+  
   <p class="stat-note">Each manager's current squad projected onto the upcoming gameweek using FPL's expected points (captain doubled). A forecast, not a promise.</p>
   <div class="table-wrap">
   <table>
@@ -9887,6 +10030,69 @@
   </div>
 
   <h3 class="sub-title" style="margin-top:18px;">Where Your Season Came From</h3>
+  <div class="vt">
+  
+<div class="vt-tabs" role="group" aria-label="Where your season came from view">
+  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="pos">By position</button><button type="button" class="vt-tab" data-view="club">By club</button>
+</div>
+
+  <div class="vt-pane" data-pane="pos" style="--fb-wide:4; --fb-narrow:4;">
+    <p class="stat-note">Points from each position against the league average, captain's double left out. It shows shape, not quality: five at the back means more points from defence and fewer elsewhere. <span class="key" style="background:rgba(47,126,216,.6)"></span> more than average, <span class="key" style="background:rgba(217,130,43,.6)"></span> less, stronger for further away.</p>
+    <div class="fb-head"><span></span><div class="fb-cells"><i>GK</i><i>DEF</i><i>MID</i><i>FWD</i></div></div>
+    <div class="fb-row"><span class="fb-name">Pamparam ⭐️⭐️⭐️</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.18)" title="GK: 91 points">+12</i><i style="background:rgba(47,126,216,0.46)" title="DEF: 274 points">+40</i><i style="background:rgba(47,126,216,0.08)" title="MID: 289 points">+2</i><i style="background:rgba(47,126,216,0.34)" title="FWD: 270 points">+28</i></div></div>
+    <div class="fb-row"><span class="fb-name">It was actually Eze</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.09)" title="GK: 82 points">+3</i><i style="background:rgba(47,126,216,0.11)" title="DEF: 239 points">+5</i><i style="background:rgba(47,126,216,0.31)" title="MID: 313 points">+26</i><i style="background:rgba(47,126,216,0.12)" title="FWD: 248 points">+6</i></div></div>
+    <div class="fb-row"><span class="fb-name">Bluehomie (YouTube)</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.09)" title="GK: 82 points">+3</i><i style="background:rgba(47,126,216,0.69)" title="DEF: 297 points">+63</i><i style="background:rgba(217,130,43,0.8)" title="MID: 213 points">-74</i><i style="background:rgba(47,126,216,0.48)" title="FWD: 284 points">+42</i></div></div>
+    <div class="fb-row"><span class="fb-name">Anti Algo FPL</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.09)" title="GK: 76 points">-3</i><i style="background:rgba(47,126,216,0.45)" title="DEF: 273 points">+39</i><i style="background:rgba(47,126,216,0.41)" title="MID: 323 points">+36</i><i style="background:rgba(217,130,43,0.13)" title="FWD: 235 points">-7</i></div></div>
+    <div class="fb-row"><span class="fb-name">Son of a Doge �</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.07)" title="GK: 80 points">+1</i><i style="background:rgba(47,126,216,0.18)" title="DEF: 246 points">+12</i><i style="background:rgba(217,130,43,0.09)" title="MID: 284 points">-3</i><i style="background:rgba(47,126,216,0.29)" title="FWD: 265 points">+23</i></div></div>
+    <div class="fb-row"><span class="fb-name">2UCL &gt; Arsenal ☆☆</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.15)" title="GK: 88 points">+9</i><i style="background:rgba(47,126,216,0.11)" title="DEF: 239 points">+5</i><i style="background:rgba(47,126,216,0.18)" title="MID: 299 points">+12</i><i style="background:rgba(47,126,216,0.15)" title="FWD: 251 points">+9</i></div></div>
+    <div class="fb-row"><span class="fb-name">Rice to meet you</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.2)" title="GK: 65 points">-14</i><i style="background:rgba(217,130,43,0.11)" title="DEF: 229 points">-5</i><i style="background:rgba(47,126,216,0.27)" title="MID: 309 points">+22</i><i style="background:rgba(47,126,216,0.29)" title="FWD: 265 points">+23</i></div></div>
+    <div class="fb-row"><span class="fb-name">Quantum of Tzolis</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.18)" title="GK: 67 points">-12</i><i style="background:rgba(47,126,216,0.08)" title="DEF: 236 points">+2</i><i style="background:rgba(47,126,216,0.21)" title="MID: 302 points">+15</i><i style="background:rgba(47,126,216,0.21)" title="FWD: 257 points">+15</i></div></div>
+    <div class="fb-row"><span class="fb-name">Skill McGill</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.12)" title="GK: 73 points">-6</i><i style="background:rgba(217,130,43,0.28)" title="DEF: 212 points">-22</i><i style="background:rgba(47,126,216,0.24)" title="MID: 305 points">+18</i><i style="background:rgba(47,126,216,0.25)" title="FWD: 261 points">+19</i></div></div>
+    <div class="fb-row"><span class="fb-name">Artetecture</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.17)" title="GK: 90 points">+11</i><i style="background:rgba(47,126,216,0.18)" title="DEF: 246 points">+12</i><i style="background:rgba(217,130,43,0.44)" title="MID: 249 points">-38</i><i style="background:rgba(47,126,216,0.33)" title="FWD: 269 points">+27</i></div></div>
+    <div class="fb-row"><span class="fb-name">Martin&#39;s Team</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.07)" title="GK: 80 points">+1</i><i style="background:rgba(217,130,43,0.46)" title="DEF: 193 points">-41</i><i style="background:rgba(47,126,216,0.57)" title="MID: 339 points">+52</i><i style="background:rgba(217,130,43,0.22)" title="FWD: 226 points">-16</i></div></div>
+    <div class="fb-row"><span class="fb-name">RLN ⭐️</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.21)" title="GK: 64 points">-15</i><i style="background:rgba(217,130,43,0.19)" title="DEF: 221 points">-13</i><i style="background:rgba(47,126,216,0.49)" title="MID: 331 points">+44</i><i style="background:rgba(217,130,43,0.14)" title="FWD: 234 points">-8</i></div></div>
+    <div class="fb-row"><span class="fb-name">Calafiori Dreamin&#39;</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.24)" title="GK: 61 points">-18</i><i style="background:rgba(217,130,43,0.33)" title="DEF: 207 points">-27</i><i style="background:rgba(47,126,216,0.3)" title="MID: 312 points">+25</i><i style="background:rgba(47,126,216,0.15)" title="FWD: 251 points">+9</i></div></div>
+    <div class="fb-row"><span class="fb-name">LUCEROS</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.08)" title="GK: 81 points">+2</i><i style="background:rgba(47,126,216,0.19)" title="DEF: 247 points">+13</i><i style="background:rgba(217,130,43,0.29)" title="MID: 264 points">-23</i><i style="background:rgba(47,126,216,0.12)" title="FWD: 248 points">+6</i></div></div>
+    <div class="fb-row"><span class="fb-name">TODHFODH FC</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.08)" title="GK: 81 points">+2</i><i style="background:rgba(217,130,43,0.15)" title="DEF: 225 points">-9</i><i style="background:rgba(217,130,43,0.19)" title="MID: 274 points">-13</i><i style="background:rgba(47,126,216,0.09)" title="FWD: 245 points">+3</i></div></div>
+    <div class="fb-row"><span class="fb-name">Project X</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.18)" title="GK: 91 points">+12</i><i style="background:rgba(217,130,43,0.08)" title="DEF: 232 points">-2</i><i style="background:rgba(217,130,43,0.3)" title="MID: 263 points">-24</i><i style="background:rgba(47,126,216,0.26)" title="FWD: 262 points">+20</i></div></div>
+    <div class="fb-row"><span class="fb-name">Papua New Quinney</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.23)" title="GK: 96 points">+17</i><i style="background:rgba(217,130,43,0.29)" title="DEF: 211 points">-23</i><i style="background:rgba(217,130,43,0.09)" title="MID: 284 points">-3</i><i style="background:rgba(217,130,43,0.45)" title="FWD: 203 points">-39</i></div></div>
+    <div class="fb-row"><span class="fb-name">RV&#39;s Red Devils</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.07)" title="GK: 78 points">-1</i><i style="background:rgba(217,130,43,0.25)" title="DEF: 215 points">-19</i><i style="background:rgba(217,130,43,0.07)" title="MID: 286 points">-1</i><i style="background:rgba(217,130,43,0.14)" title="FWD: 234 points">-8</i></div></div>
+    <div class="fb-row"><span class="fb-name">North London Forever</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.07)" title="GK: 80 points">+1</i><i style="background:rgba(217,130,43,0.66)" title="DEF: 173 points">-61</i><i style="background:rgba(217,130,43,0.24)" title="MID: 269 points">-18</i><i style="background:rgba(47,126,216,0.32)" title="FWD: 268 points">+26</i></div></div>
+    <div class="fb-row"><span class="fb-name">Vigtorious</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.17)" title="GK: 68 points">-11</i><i style="background:rgba(47,126,216,0.55)" title="DEF: 283 points">+49</i><i style="background:rgba(217,130,43,0.21)" title="MID: 272 points">-15</i><i style="background:rgba(217,130,43,0.54)" title="FWD: 194 points">-48</i></div></div>
+    <div class="fb-row"><span class="fb-name">Sporting Club MarRow</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.17)" title="GK: 90 points">+11</i><i style="background:rgba(217,130,43,0.22)" title="DEF: 218 points">-16</i><i style="background:rgba(217,130,43,0.18)" title="MID: 275 points">-12</i><i style="background:rgba(217,130,43,0.2)" title="FWD: 228 points">-14</i></div></div>
+    <div class="fb-row"><span class="fb-name">Ampaloi FC</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.06)" title="GK: 79 points">0</i><i style="background:rgba(217,130,43,0.07)" title="DEF: 233 points">-1</i><i style="background:rgba(47,126,216,0.16)" title="MID: 297 points">+10</i><i style="background:rgba(217,130,43,0.76)" title="FWD: 172 points">-70</i></div></div>
+    <div class="fb-row"><span class="fb-name">Releven Tigers FC</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.07)" title="GK: 78 points">-1</i><i style="background:rgba(217,130,43,0.15)" title="DEF: 225 points">-9</i><i style="background:rgba(217,130,43,0.35)" title="MID: 258 points">-29</i><i style="background:rgba(217,130,43,0.52)" title="FWD: 196 points">-46</i></div></div>
+    
+  </div>
+  <div class="vt-pane" data-pane="club" style="--fb-wide:10; --fb-narrow:10;">
+    <p class="stat-note">The ten clubs that have given us the most points, and who has had more or less from each than the league average. <span class="key" style="background:rgba(47,126,216,.6)"></span> more than average, <span class="key" style="background:rgba(217,130,43,.6)"></span> less, stronger for further away.</p>
+    <div class="fb-head"><span></span><div class="fb-cells"><i>BHA</i><i>MCI</i><i>ARS</i><i>CHE</i><i>MUN</i><i>BOU</i><i>LIV</i><i>LEE</i><i>AVL</i><i>NEW</i></div></div>
+    <div class="fb-row"><span class="fb-name">Pamparam ⭐️⭐️⭐️</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.27)" title="BHA: 166 points">+26</i><i style="background:rgba(47,126,216,0.18)" title="MCI: 152 points">+15</i><i style="background:rgba(47,126,216,0.11)" title="ARS: 130 points">+7</i><i style="background:rgba(217,130,43,0.1)" title="CHE: 87 points">-5</i><i style="background:rgba(217,130,43,0.43)" title="MUN: 7 points">-47</i><i style="background:rgba(47,126,216,0.17)" title="BOU: 58 points">+14</i><i style="background:rgba(47,126,216,0.18)" title="LIV: 58 points">+15</i><i style="background:rgba(47,126,216,0.33)" title="LEE: 75 points">+34</i><i style="background:rgba(47,126,216,0.31)" title="AVL: 72 points">+32</i><i style="background:rgba(217,130,43,0.29)" title="NEW: 5 points">-29</i></div></div>
+    <div class="fb-row"><span class="fb-name">It was actually Eze</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.16)" title="BHA: 127 points">-13</i><i style="background:rgba(217,130,43,0.14)" title="MCI: 127 points">-10</i><i style="background:rgba(47,126,216,0.19)" title="ARS: 139 points">+16</i><i style="background:rgba(47,126,216,0.1)" title="CHE: 97 points">+5</i><i style="background:rgba(217,130,43,0.2)" title="MUN: 36 points">-18</i><i style="background:rgba(47,126,216,0.2)" title="BOU: 61 points">+17</i><i style="background:rgba(217,130,43,0.08)" title="LIV: 41 points">-2</i><i style="background:rgba(217,130,43,0.09)" title="LEE: 37 points">-4</i><i style="background:rgba(47,126,216,0.11)" title="AVL: 47 points">+7</i><i style="background:rgba(47,126,216,0.3)" title="NEW: 64 points">+30</i></div></div>
+    <div class="fb-row"><span class="fb-name">Bluehomie (YouTube)</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.26)" title="BHA: 115 points">-25</i><i style="background:rgba(217,130,43,0.32)" title="MCI: 105 points">-32</i><i style="background:rgba(47,126,216,0.43)" title="ARS: 169 points">+46</i><i style="background:rgba(47,126,216,0.46)" title="CHE: 142 points">+50</i><i style="background:rgba(47,126,216,0.14)" title="MUN: 63 points">+9</i><i style="background:rgba(217,130,43,0.13)" title="BOU: 35 points">-9</i><i style="background:rgba(217,130,43,0.13)" title="LIV: 35 points">-8</i><i style="background:rgba(217,130,43,0.11)" title="LEE: 35 points">-6</i><i style="background:rgba(47,126,216,0.13)" title="AVL: 49 points">+9</i><i style="background:rgba(47,126,216,0.07)" title="NEW: 35 points">+1</i></div></div>
+    <div class="fb-row"><span class="fb-name">Anti Algo FPL</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.34)" title="BHA: 174 points">+34</i><i style="background:rgba(47,126,216,0.13)" title="MCI: 146 points">+9</i><i style="background:rgba(47,126,216,0.22)" title="ARS: 143 points">+20</i><i style="background:rgba(47,126,216,0.74)" title="CHE: 177 points">+85</i><i style="background:rgba(217,130,43,0.39)" title="MUN: 13 points">-41</i><i style="background:rgba(47,126,216,0.2)" title="BOU: 61 points">+17</i><i style="background:rgba(217,130,43,0.39)" title="LIV: 2 points">-41</i><i style="background:rgba(47,126,216,0.09)" title="LEE: 45 points">+4</i><i style="background:rgba(217,130,43,0.24)" title="AVL: 18 points">-22</i><i style="background:rgba(217,130,43,0.33)" title="NEW: 0 points">-34</i></div></div>
+    <div class="fb-row"><span class="fb-name">Son of a Doge �</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.67)" title="BHA: 216 points">+76</i><i style="background:rgba(47,126,216,0.31)" title="MCI: 168 points">+31</i><i style="background:rgba(217,130,43,0.37)" title="ARS: 85 points">-38</i><i style="background:rgba(217,130,43,0.18)" title="CHE: 77 points">-15</i><i style="background:rgba(217,130,43,0.21)" title="MUN: 35 points">-19</i><i style="background:rgba(217,130,43,0.2)" title="BOU: 27 points">-17</i><i style="background:rgba(217,130,43,0.26)" title="LIV: 19 points">-24</i><i style="background:rgba(217,130,43,0.31)" title="LEE: 10 points">-31</i><i style="background:rgba(217,130,43,0.19)" title="AVL: 24 points">-16</i><i style="background:rgba(217,130,43,0.15)" title="NEW: 23 points">-11</i></div></div>
+    <div class="fb-row"><span class="fb-name">2UCL &gt; Arsenal ☆☆</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.22)" title="BHA: 160 points">+20</i><i style="background:rgba(47,126,216,0.31)" title="MCI: 168 points">+31</i><i style="background:rgba(217,130,43,0.16)" title="ARS: 111 points">-12</i><i style="background:rgba(47,126,216,0.36)" title="CHE: 129 points">+37</i><i style="background:rgba(217,130,43,0.09)" title="MUN: 50 points">-4</i><i style="background:rgba(217,130,43,0.17)" title="BOU: 30 points">-14</i><i style="background:rgba(47,126,216,0.1)" title="LIV: 48 points">+5</i><i style="background:rgba(47,126,216,0.34)" title="LEE: 76 points">+35</i><i style="background:rgba(47,126,216,0.11)" title="AVL: 47 points">+7</i><i style="background:rgba(217,130,43,0.13)" title="NEW: 26 points">-8</i></div></div>
+    <div class="fb-row"><span class="fb-name">Rice to meet you</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.43)" title="BHA: 93 points">-47</i><i style="background:rgba(217,130,43,0.38)" title="MCI: 97 points">-40</i><i style="background:rgba(217,130,43,0.16)" title="ARS: 111 points">-12</i><i style="background:rgba(47,126,216,0.25)" title="CHE: 116 points">+24</i><i style="background:rgba(47,126,216,0.44)" title="MUN: 101 points">+47</i><i style="background:rgba(47,126,216,0.24)" title="BOU: 67 points">+23</i><i style="background:rgba(47,126,216,0.15)" title="LIV: 55 points">+12</i><i style="background:rgba(47,126,216,0.45)" title="LEE: 90 points">+49</i><i style="background:rgba(217,130,43,0.18)" title="AVL: 26 points">-14</i><i style="background:rgba(217,130,43,0.3)" title="NEW: 4 points">-30</i></div></div>
+    <div class="fb-row"><span class="fb-name">Quantum of Tzolis</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.18)" title="BHA: 125 points">-15</i><i style="background:rgba(217,130,43,0.25)" title="MCI: 114 points">-23</i><i style="background:rgba(47,126,216,0.18)" title="ARS: 138 points">+15</i><i style="background:rgba(47,126,216,0.07)" title="CHE: 94 points">+2</i><i style="background:rgba(47,126,216,0.09)" title="MUN: 57 points">+3</i><i style="background:rgba(47,126,216,0.39)" title="BOU: 85 points">+41</i><i style="background:rgba(217,130,43,0.17)" title="LIV: 29 points">-14</i><i style="background:rgba(47,126,216,0.28)" title="LEE: 68 points">+27</i><i style="background:rgba(47,126,216,0.32)" title="AVL: 73 points">+33</i><i style="background:rgba(217,130,43,0.13)" title="NEW: 25 points">-9</i></div></div>
+    <div class="fb-row"><span class="fb-name">Skill McGill</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.64)" title="BHA: 212 points">+72</i><i style="background:rgba(47,126,216,0.2)" title="MCI: 155 points">+18</i><i style="background:rgba(217,130,43,0.3)" title="ARS: 94 points">-29</i><i style="background:rgba(47,126,216,0.08)" title="CHE: 95 points">+3</i><i style="background:rgba(217,130,43,0.26)" title="MUN: 29 points">-25</i><i style="background:rgba(217,130,43,0.17)" title="BOU: 30 points">-14</i><i style="background:rgba(47,126,216,0.46)" title="LIV: 93 points">+50</i><i style="background:rgba(217,130,43,0.39)" title="LEE: 0 points">-41</i><i style="background:rgba(47,126,216,0.24)" title="AVL: 63 points">+23</i><i style="background:rgba(217,130,43,0.17)" title="NEW: 21 points">-13</i></div></div>
+    <div class="fb-row"><span class="fb-name">Artetecture</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.09)" title="BHA: 143 points">+3</i><i style="background:rgba(47,126,216,0.2)" title="MCI: 155 points">+18</i><i style="background:rgba(217,130,43,0.16)" title="ARS: 111 points">-12</i><i style="background:rgba(217,130,43,0.2)" title="CHE: 75 points">-17</i><i style="background:rgba(47,126,216,0.45)" title="MUN: 102 points">+48</i><i style="background:rgba(217,130,43,0.08)" title="BOU: 42 points">-2</i><i style="background:rgba(217,130,43,0.09)" title="LIV: 40 points">-3</i><i style="background:rgba(47,126,216,0.4)" title="LEE: 83 points">+42</i><i style="background:rgba(217,130,43,0.38)" title="AVL: 0 points">-40</i><i style="background:rgba(47,126,216,0.27)" title="NEW: 60 points">+26</i></div></div>
+    <div class="fb-row"><span class="fb-name">Martin&#39;s Team</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.14)" title="BHA: 150 points">+10</i><i style="background:rgba(47,126,216,0.2)" title="MCI: 155 points">+18</i><i style="background:rgba(217,130,43,0.57)" title="ARS: 60 points">-63</i><i style="background:rgba(217,130,43,0.42)" title="CHE: 47 points">-45</i><i style="background:rgba(47,126,216,0.3)" title="MUN: 84 points">+30</i><i style="background:rgba(217,130,43,0.2)" title="BOU: 27 points">-17</i><i style="background:rgba(47,126,216,0.16)" title="LIV: 56 points">+13</i><i style="background:rgba(47,126,216,0.19)" title="LEE: 58 points">+17</i><i style="background:rgba(217,130,43,0.33)" title="AVL: 7 points">-33</i><i style="background:rgba(47,126,216,0.72)" title="NEW: 117 points">+83</i></div></div>
+    <div class="fb-row"><span class="fb-name">RLN ⭐️</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.12)" title="BHA: 132 points">-8</i><i style="background:rgba(47,126,216,0.17)" title="MCI: 151 points">+14</i><i style="background:rgba(47,126,216,0.13)" title="ARS: 132 points">+9</i><i style="background:rgba(217,130,43,0.08)" title="CHE: 90 points">-2</i><i style="background:rgba(217,130,43,0.08)" title="MUN: 51 points">-3</i><i style="background:rgba(217,130,43,0.33)" title="BOU: 10 points">-34</i><i style="background:rgba(217,130,43,0.14)" title="LIV: 33 points">-10</i><i style="background:rgba(47,126,216,0.2)" title="LEE: 59 points">+18</i><i style="background:rgba(47,126,216,0.11)" title="AVL: 47 points">+7</i><i style="background:rgba(47,126,216,0.36)" title="NEW: 71 points">+37</i></div></div>
+    <div class="fb-row"><span class="fb-name">Calafiori Dreamin&#39;</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.17)" title="BHA: 153 points">+13</i><i style="background:rgba(47,126,216,0.12)" title="MCI: 145 points">+8</i><i style="background:rgba(217,130,43,0.62)" title="ARS: 54 points">-69</i><i style="background:rgba(217,130,43,0.13)" title="CHE: 83 points">-9</i><i style="background:rgba(47,126,216,0.06)" title="MUN: 54 points">0</i><i style="background:rgba(47,126,216,0.2)" title="BOU: 62 points">+18</i><i style="background:rgba(47,126,216,0.11)" title="LIV: 50 points">+7</i><i style="background:rgba(47,126,216,0.24)" title="LEE: 64 points">+23</i><i style="background:rgba(217,130,43,0.17)" title="AVL: 27 points">-13</i><i style="background:rgba(47,126,216,0.22)" title="NEW: 54 points">+20</i></div></div>
+    <div class="fb-row"><span class="fb-name">LUCEROS</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.2)" title="BHA: 157 points">+17</i><i style="background:rgba(217,130,43,0.12)" title="MCI: 129 points">-8</i><i style="background:rgba(217,130,43,0.14)" title="ARS: 114 points">-9</i><i style="background:rgba(217,130,43,0.06)" title="CHE: 92 points">0</i><i style="background:rgba(47,126,216,0.38)" title="MUN: 94 points">+40</i><i style="background:rgba(217,130,43,0.39)" title="BOU: 3 points">-41</i><i style="background:rgba(217,130,43,0.38)" title="LIV: 4 points">-39</i><i style="background:rgba(217,130,43,0.2)" title="LEE: 24 points">-17</i><i style="background:rgba(47,126,216,0.13)" title="AVL: 49 points">+9</i><i style="background:rgba(47,126,216,0.4)" title="NEW: 77 points">+43</i></div></div>
+    <div class="fb-row"><span class="fb-name">TODHFODH FC</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.11)" title="BHA: 146 points">+6</i><i style="background:rgba(47,126,216,0.19)" title="MCI: 153 points">+16</i><i style="background:rgba(47,126,216,0.07)" title="ARS: 125 points">+2</i><i style="background:rgba(217,130,43,0.41)" title="CHE: 49 points">-43</i><i style="background:rgba(47,126,216,0.43)" title="MUN: 100 points">+46</i><i style="background:rgba(47,126,216,0.22)" title="BOU: 64 points">+20</i><i style="background:rgba(47,126,216,0.23)" title="LIV: 64 points">+21</i><i style="background:rgba(217,130,43,0.21)" title="LEE: 22 points">-19</i><i style="background:rgba(217,130,43,0.18)" title="AVL: 25 points">-15</i><i style="background:rgba(217,130,43,0.14)" title="NEW: 24 points">-10</i></div></div>
+    <div class="fb-row"><span class="fb-name">Project X</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.17)" title="BHA: 126 points">-14</i><i style="background:rgba(217,130,43,0.12)" title="MCI: 130 points">-7</i><i style="background:rgba(47,126,216,0.39)" title="ARS: 165 points">+42</i><i style="background:rgba(47,126,216,0.13)" title="CHE: 101 points">+9</i><i style="background:rgba(217,130,43,0.18)" title="MUN: 39 points">-15</i><i style="background:rgba(47,126,216,0.08)" title="BOU: 47 points">+3</i><i style="background:rgba(47,126,216,0.21)" title="LIV: 62 points">+19</i><i style="background:rgba(217,130,43,0.06)" title="LEE: 41 points">0</i><i style="background:rgba(217,130,43,0.37)" title="AVL: 2 points">-38</i><i style="background:rgba(217,130,43,0.15)" title="NEW: 23 points">-11</i></div></div>
+    <div class="fb-row"><span class="fb-name">Papua New Quinney</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.07)" title="BHA: 141 points">+1</i><i style="background:rgba(217,130,43,0.13)" title="MCI: 128 points">-9</i><i style="background:rgba(47,126,216,0.37)" title="ARS: 162 points">+39</i><i style="background:rgba(217,130,43,0.22)" title="CHE: 72 points">-20</i><i style="background:rgba(217,130,43,0.22)" title="MUN: 34 points">-20</i><i style="background:rgba(217,130,43,0.16)" title="BOU: 32 points">-12</i><i style="background:rgba(47,126,216,0.21)" title="LIV: 62 points">+19</i><i style="background:rgba(217,130,43,0.39)" title="LEE: 0 points">-41</i><i style="background:rgba(47,126,216,0.37)" title="AVL: 79 points">+39</i><i style="background:rgba(217,130,43,0.25)" title="NEW: 10 points">-24</i></div></div>
+    <div class="fb-row"><span class="fb-name">RV&#39;s Red Devils</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.67)" title="BHA: 63 points">-77</i><i style="background:rgba(47,126,216,0.38)" title="MCI: 177 points">+40</i><i style="background:rgba(47,126,216,0.64)" title="ARS: 195 points">+72</i><i style="background:rgba(217,130,43,0.8)" title="CHE: 0 points">-92</i><i style="background:rgba(47,126,216,0.38)" title="MUN: 93 points">+39</i><i style="background:rgba(47,126,216,0.27)" title="BOU: 70 points">+26</i><i style="background:rgba(217,130,43,0.22)" title="LIV: 23 points">-20</i><i style="background:rgba(217,130,43,0.39)" title="LEE: 0 points">-41</i><i style="background:rgba(47,126,216,0.26)" title="AVL: 65 points">+25</i><i style="background:rgba(217,130,43,0.11)" title="NEW: 28 points">-6</i></div></div>
+    <div class="fb-row"><span class="fb-name">North London Forever</span><div class="fb-cells"><i style="background:rgba(47,126,216,0.14)" title="BHA: 150 points">+10</i><i style="background:rgba(217,130,43,0.19)" title="MCI: 121 points">-16</i><i style="background:rgba(217,130,43,0.09)" title="ARS: 119 points">-4</i><i style="background:rgba(47,126,216,0.09)" title="CHE: 96 points">+4</i><i style="background:rgba(217,130,43,0.17)" title="MUN: 40 points">-14</i><i style="background:rgba(217,130,43,0.37)" title="BOU: 5 points">-39</i><i style="background:rgba(217,130,43,0.34)" title="LIV: 9 points">-34</i><i style="background:rgba(47,126,216,0.13)" title="LEE: 50 points">+9</i><i style="background:rgba(47,126,216,0.23)" title="AVL: 61 points">+21</i><i style="background:rgba(47,126,216,0.14)" title="NEW: 44 points">+10</i></div></div>
+    <div class="fb-row"><span class="fb-name">Vigtorious</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.17)" title="BHA: 126 points">-14</i><i style="background:rgba(217,130,43,0.33)" title="MCI: 103 points">-34</i><i style="background:rgba(217,130,43,0.38)" title="ARS: 84 points">-39</i><i style="background:rgba(47,126,216,0.25)" title="CHE: 116 points">+24</i><i style="background:rgba(217,130,43,0.17)" title="MUN: 40 points">-14</i><i style="background:rgba(47,126,216,0.38)" title="BOU: 84 points">+40</i><i style="background:rgba(47,126,216,0.35)" title="LIV: 79 points">+36</i><i style="background:rgba(47,126,216,0.18)" title="LEE: 56 points">+15</i><i style="background:rgba(217,130,43,0.38)" title="AVL: 0 points">-40</i><i style="background:rgba(217,130,43,0.21)" title="NEW: 16 points">-18</i></div></div>
+    <div class="fb-row"><span class="fb-name">Sporting Club MarRow</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.37)" title="BHA: 101 points">-39</i><i style="background:rgba(47,126,216,0.2)" title="MCI: 154 points">+17</i><i style="background:rgba(47,126,216,0.51)" title="ARS: 180 points">+57</i><i style="background:rgba(47,126,216,0.1)" title="CHE: 97 points">+5</i><i style="background:rgba(217,130,43,0.47)" title="MUN: 2 points">-52</i><i style="background:rgba(217,130,43,0.24)" title="BOU: 22 points">-22</i><i style="background:rgba(47,126,216,0.31)" title="LIV: 74 points">+31</i><i style="background:rgba(217,130,43,0.26)" title="LEE: 16 points">-25</i><i style="background:rgba(47,126,216,0.13)" title="AVL: 49 points">+9</i><i style="background:rgba(47,126,216,0.2)" title="NEW: 51 points">+17</i></div></div>
+    <div class="fb-row"><span class="fb-name">Ampaloi FC</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.18)" title="BHA: 125 points">-15</i><i style="background:rgba(217,130,43,0.52)" title="MCI: 80 points">-57</i><i style="background:rgba(217,130,43,0.22)" title="ARS: 103 points">-20</i><i style="background:rgba(47,126,216,0.26)" title="CHE: 117 points">+25</i><i style="background:rgba(217,130,43,0.1)" title="MUN: 49 points">-5</i><i style="background:rgba(47,126,216,0.28)" title="BOU: 72 points">+28</i><i style="background:rgba(217,130,43,0.25)" title="LIV: 20 points">-23</i><i style="background:rgba(217,130,43,0.25)" title="LEE: 18 points">-23</i><i style="background:rgba(47,126,216,0.29)" title="AVL: 69 points">+29</i><i style="background:rgba(217,130,43,0.3)" title="NEW: 4 points">-30</i></div></div>
+    <div class="fb-row"><span class="fb-name">Releven Tigers FC</span><div class="fb-cells"><i style="background:rgba(217,130,43,0.31)" title="BHA: 108 points">-32</i><i style="background:rgba(47,126,216,0.08)" title="MCI: 140 points">+3</i><i style="background:rgba(217,130,43,0.14)" title="ARS: 113 points">-10</i><i style="background:rgba(217,130,43,0.23)" title="CHE: 71 points">-21</i><i style="background:rgba(47,126,216,0.11)" title="MUN: 60 points">+6</i><i style="background:rgba(217,130,43,0.25)" title="BOU: 21 points">-23</i><i style="background:rgba(217,130,43,0.09)" title="LIV: 40 points">-3</i><i style="background:rgba(217,130,43,0.22)" title="LEE: 21 points">-20</i><i style="background:rgba(217,130,43,0.14)" title="AVL: 30 points">-10</i><i style="background:rgba(217,130,43,0.3)" title="NEW: 4 points">-30</i></div></div>
+    
+  </div>
+  <div class="vt-pane on" data-pane="table">
   <p class="stat-note">Exact decomposition of every total: starting-XI points + captaincy bonus &minus; hits. Deltas vs the league average (baseline 955 = 842 squad + 117 captaincy &minus; 4 hits).</p>
   <div class="table-wrap">
   <table>
@@ -10129,6 +10335,8 @@
       
     </tbody>
   </table>
+  </div>
+  </div>
   </div>
 </div>
 
@@ -10442,6 +10650,17 @@
     </tbody>
   </table>
   </div>
+
+  
+  <h3 class="sub-title" style="margin-top:18px;">Fixing v Fiddling</h3>
+  <p class="stat-note">What a transfer gained over the next four gameweeks, before hits, for the whole league. A fix sells someone who played under 60 minutes the week before. A fiddle sells someone who was playing. Wildcards and Free Hits are left out.</p>
+  
+  <div class="bar-chart">
+  <div class="bar-row"><span class="bar-label">Fix (114)</span><div class="bar-track"><div class="bar-fill green" style="width:100.0%"></div></div><span class="bar-val">+11.3</span></div>
+  <div class="bar-row"><span class="bar-label">Fiddle (145)</span><div class="bar-track"><div class="bar-fill slate" style="width:14.2%"></div></div><span class="bar-val">+1.6</span></div>
+  </div>
+  <p class="stat-note">39% of fiddles lost points, against 13% of fixes. Last season it was +8.0 for a fix and +2.1 for a fiddle. This week we made 13 fixes and 17 fiddles.</p>
+  
 
   
   <h3 class="sub-title" style="margin-top:18px;">Should've Kept Him</h3>
@@ -11643,7 +11862,7 @@
   <div class="vt">
   
 <div class="vt-tabs" role="group" aria-label="Which alternative table">
-  <button type="button" class="vt-tab" data-view="all">The Multiverse</button><button type="button" class="vt-tab" data-view="cap">Captaincy</button><button type="button" class="vt-tab" data-view="hits">No hits</button><button type="button" class="vt-tab" data-view="nothing">Did nothing</button><button type="button" class="vt-tab" data-view="perfect">Perfect you</button>
+  <button type="button" class="vt-tab" data-view="all">The Multiverse</button><button type="button" class="vt-tab" data-view="cap">Captaincy</button><button type="button" class="vt-tab" data-view="hits">No hits</button><button type="button" class="vt-tab" data-view="nothing">Did nothing</button><button type="button" class="vt-tab" data-view="perfect">Perfect you</button><button type="button" class="vt-tab" data-view="orig">The Originals</button>
 </div>
 
   <div class="vt-pane on" data-pane="all">
@@ -12336,6 +12555,11 @@
     </tbody>
   </table>
   </div>
+  </div>
+  <div class="vt-pane" data-pane="orig">
+  <h3 class="sub-title">The Originals</h3>
+  <p class="stat-note">Who is left from each GW1 fifteen. <i class="orig-dot in"></i> never sold, <i class="orig-dot again"></i> sold and bought back, <i class="orig-dot"></i> gone. Free Hits don't count.</p>
+  <div class="origs"><div class="orig"><div class="orig-top"><strong>Artetecture</strong><b>8</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calvert-Lewin, Diop, Dubravka, Haaland, Mbeumo, Slater, Verbruggen, van Ewijk</div></div><div class="orig"><div class="orig-top"><strong>2UCL &gt; Arsenal ☆☆</strong><b>6</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori, Calvert-Lewin, Davis, Dubravka, Verbruggen, van Ewijk. Back again: Haaland</div></div><div class="orig"><div class="orig-top"><strong>RV&#39;s Red Devils</strong><b>6</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">B.Fernandes, Calafiori, Dubravka, Haaland, Hughes, van Ewijk. Back again: Groß</div></div><div class="orig"><div class="orig-top"><strong>Anti Algo FPL</strong><b>6</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori, De Cuyper, Haaland, Kinsky, Palmer, Verbruggen</div></div><div class="orig"><div class="orig-top"><strong>Releven Tigers FC</strong><b>5</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Gvardiol, Kinsky, Konsa, Raya, Schade. Back again: Isak, Pedro Porro</div></div><div class="orig"><div class="orig-top"><strong>TODHFODH FC</strong><b>5</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori, Haaland, Kinsky, Konsa, Verbruggen</div></div><div class="orig"><div class="orig-top"><strong>LUCEROS</strong><b>4</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori, Haaland, Mbeumo, Verbruggen</div></div><div class="orig"><div class="orig-top"><strong>Martin&#39;s Team</strong><b>3</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Groß, Haaland, Verbruggen. Back again: Calafiori</div></div><div class="orig"><div class="orig-top"><strong>Ampaloi FC</strong><b>3</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Kinsky, N.Williams, Rogers</div></div><div class="orig"><div class="orig-top"><strong>Pamparam ⭐️⭐️⭐️</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Davis, Haaland. Back again: Calvert-Lewin, Gabriel</div></div><div class="orig"><div class="orig-top"><strong>It was actually Eze</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Kinsky, Raya. Back again: Groß</div></div><div class="orig"><div class="orig-top"><strong>RLN ⭐️</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori, Haaland. Back again: Calvert-Lewin</div></div><div class="orig"><div class="orig-top"><strong>Calafiori Dreamin&#39;</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Groß, Haaland. Back again: Van Hecke</div></div><div class="orig"><div class="orig-top"><strong>Papua New Quinney</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland, Verbruggen. Back again: Groß</div></div><div class="orig"><div class="orig-top"><strong>Skill McGill</strong><b>2</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland, van Ewijk</div></div><div class="orig"><div class="orig-top"><strong>Rice to meet you</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Ajer. Back again: Calvert-Lewin, Haaland</div></div><div class="orig"><div class="orig-top"><strong>Bluehomie (YouTube)</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Raya. Back again: Muharemović</div></div><div class="orig"><div class="orig-top"><strong>Son of a Doge �</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland. Back again: Kinsky</div></div><div class="orig"><div class="orig-top"><strong>Project X</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland. Back again: Gabriel</div></div><div class="orig"><div class="orig-top"><strong>Quantum of Tzolis</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland</div></div><div class="orig"><div class="orig-top"><strong>North London Forever</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Haaland</div></div><div class="orig"><div class="orig-top"><strong>Sporting Club MarRow</strong><b>1</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot in"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Calafiori</div></div><div class="orig"><div class="orig-top"><strong>Vigtorious</strong><b>0</b></div><div class="orig-dots" aria-hidden="true"><i class="orig-dot again"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i><i class="orig-dot"></i></div><div class="had-note">Nobody left. Back again: Calvert-Lewin</div></div></div>
   </div>
   <div class="vt-pane" data-pane="perfect">
   <h3 class="sub-title">The Perfect You</h3>
@@ -14233,6 +14457,40 @@
   <div class="two-col">
     <div>
       <h3 class="sub-title">League Darlings</h3>
+      <div class="vt">
+      
+<div class="vt-tabs" role="group" aria-label="League Darlings view">
+  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="rare">Rare picks</button>
+</div>
+
+      <div class="vt-pane" data-pane="rare">
+        <p class="stat-note">The opposite of a darling: players in your eleven that at most three of us had. The bar is how many a week, the number on the right what each one scored on average. How many you pick is style. What they score has been mostly luck.</p>
+        <div class="bar-chart"><div class="bar-row"><span class="bar-label">RV&#39;s Red Devils</span><div class="bar-track"><div class="bar-fill slate" style="width:100.0%"></div><span class="bar-in">3.3</span></div><span class="bar-val">3.7</span></div>
+        <div class="bar-row"><span class="bar-label">Releven Tigers FC</span><div class="bar-track"><div class="bar-fill slate" style="width:96.2%"></div><span class="bar-in">3.2</span></div><span class="bar-val">3.5</span></div>
+        <div class="bar-row"><span class="bar-label">Anti Algo FPL</span><div class="bar-track"><div class="bar-fill slate" style="width:86.8%"></div><span class="bar-in">2.9</span></div><span class="bar-val">5.0</span></div>
+        <div class="bar-row"><span class="bar-label">North London Forever</span><div class="bar-track"><div class="bar-fill slate" style="width:77.4%"></div><span class="bar-in">2.6</span></div><span class="bar-val">3.2</span></div>
+        <div class="bar-row"><span class="bar-label">Papua New Quinney</span><div class="bar-track"><div class="bar-fill slate" style="width:75.5%"></div><span class="bar-in">2.5</span></div><span class="bar-val">3.7</span></div>
+        <div class="bar-row"><span class="bar-label">TODHFODH FC</span><div class="bar-track"><div class="bar-fill slate" style="width:60.4%"></div><span class="bar-in">2.0</span></div><span class="bar-val">3.8</span></div>
+        <div class="bar-row"><span class="bar-label">Pamparam ⭐️⭐️⭐️</span><div class="bar-track"><div class="bar-fill slate" style="width:58.5%"></div><span class="bar-in">1.9</span></div><span class="bar-val">4.9</span></div>
+        <div class="bar-row"><span class="bar-label">Sporting Club MarRow</span><div class="bar-track"><div class="bar-fill slate" style="width:56.6%"></div><span class="bar-in">1.9</span></div><span class="bar-val">4.1</span></div>
+        <div class="bar-row"><span class="bar-label">Ampaloi FC</span><div class="bar-track"><div class="bar-fill slate" style="width:56.6%"></div><span class="bar-in">1.9</span></div><span class="bar-val">4.2</span></div>
+        <div class="bar-row"><span class="bar-label">Son of a Doge �</span><div class="bar-track"><div class="bar-fill slate" style="width:54.7%"></div><span class="bar-in">1.8</span></div><span class="bar-val">4.9</span></div>
+        <div class="bar-row"><span class="bar-label">It was actually Eze</span><div class="bar-track"><div class="bar-fill slate" style="width:52.8%"></div><span class="bar-in">1.8</span></div><span class="bar-val">4.2</span></div>
+        <div class="bar-row"><span class="bar-label">Bluehomie (YouTube)</span><div class="bar-track"><div class="bar-fill slate" style="width:50.9%"></div><span class="bar-in">1.7</span></div><span class="bar-val">4.9</span></div>
+        <div class="bar-row"><span class="bar-label">LUCEROS</span><div class="bar-track"><div class="bar-fill slate" style="width:43.4%"></div><span class="bar-in">1.4</span></div><span class="bar-val">3.1</span></div>
+        <div class="bar-row"><span class="bar-label">Vigtorious</span><div class="bar-track"><div class="bar-fill slate" style="width:43.4%"></div><span class="bar-in">1.4</span></div><span class="bar-val">4.7</span></div>
+        <div class="bar-row"><span class="bar-label">Quantum of Tzolis</span><div class="bar-track"><div class="bar-fill slate" style="width:39.6%"></div><span class="bar-in">1.3</span></div><span class="bar-val">5.0</span></div>
+        <div class="bar-row"><span class="bar-label">Skill McGill</span><div class="bar-track"><div class="bar-fill slate" style="width:39.6%"></div><span class="bar-in">1.3</span></div><span class="bar-val">4.3</span></div>
+        <div class="bar-row"><span class="bar-label">Martin&#39;s Team</span><div class="bar-track"><div class="bar-fill slate" style="width:37.7%"></div><span class="bar-in">1.2</span></div><span class="bar-val">4.2</span></div>
+        <div class="bar-row"><span class="bar-label">Project X</span><div class="bar-track"><div class="bar-fill slate" style="width:34.0%"></div><span class="bar-in">1.1</span></div><span class="bar-val">4.9</span></div>
+        <div class="bar-row"><span class="bar-label">Artetecture</span><div class="bar-track"><div class="bar-fill slate" style="width:32.1%"></div><span class="bar-in">1.1</span></div><span class="bar-val">5.0</span></div>
+        <div class="bar-row"><span class="bar-label">Calafiori Dreamin&#39;</span><div class="bar-track"><div class="bar-fill slate" style="width:32.1%"></div><span class="bar-in">1.1</span></div><span class="bar-val">3.6</span></div>
+        <div class="bar-row"><span class="bar-label">Rice to meet you</span><div class="bar-track"><div class="bar-fill slate" style="width:26.4%"></div><span class="bar-in">0.9</span></div><span class="bar-val">4.6</span></div>
+        <div class="bar-row"><span class="bar-label">RLN ⭐️</span><div class="bar-track"><div class="bar-fill slate" style="width:15.1%"></div><span class="bar-in out">0.5</span></div><span class="bar-val">4.9</span></div>
+        <div class="bar-row"><span class="bar-label">2UCL &gt; Arsenal ☆☆</span><div class="bar-track"><div class="bar-fill slate" style="width:3.8%"></div><span class="bar-in out">0.1</span></div><span class="bar-val">4.5</span></div>
+        </div>
+      </div>
+      <div class="vt-pane on" data-pane="table">
       <p class="stat-note">Most-owned players across the season (avg % of the league).</p>
       <div class="table-wrap">
       <table>
@@ -14251,6 +14509,8 @@
           
         </tbody>
       </table>
+      </div>
+      </div>
       </div>
 
       <h3 class="sub-title" style="margin-top:18px;">The Ones That Got Away</h3>
@@ -14547,7 +14807,43 @@
   <div class="section-right">Gameweek 16</div>
 </div>
 
+  <div class="vt">
+  
+<div class="vt-tabs" role="group" aria-label="Last season view">
+  <button type="button" class="vt-tab" data-view="table">Table</button><button type="button" class="vt-tab" data-view="habits">Your habits</button><button type="button" class="vt-tab" data-view="honours">Honours Board</button>
+</div>
 
+  <div class="vt-pane" data-pane="habits">
+    <p class="stat-note">We hid the names and tried to match last season's managers to this season's on ten habits, with no scores involved. It picked the right person <strong>9 times out of 19</strong>. Guessing would get about one. Eight of the habits are below.</p>
+    <div class="race-pick"><label for="lu-who">Show me</label><select id="lu-who"><option value="663525">2UCL &gt; Arsenal ☆☆ (Aman Sharma)</option><option value="1371944">Ampaloi FC (Panagiotis Pyrgas)</option><option value="59457">Anti Algo FPL (Amit Putty)</option><option value="3198222">Artetecture (Kelvin Ampene)</option><option value="39248">Bluehomie (YouTube) (Bluehomie -YouTube-)</option><option value="848041">Calafiori Dreamin&#39; (Evros Stephanou)</option><option value="6033716">It was actually Eze (Jay Curtis)</option><option value="2970012">LUCEROS (Claude-Noel Tamakloe)</option><option value="5399674">Martin&#39;s Team (Martin Borizanov)</option><option value="2332168">North London Forever (ALEXIS DRITSAS)</option><option value="37784">Pamparam ⭐️⭐️⭐️ (Milen Kindekov)</option><option value="250340">Papua New Quinney (Adam Quinney)</option><option value="33354">Project X (Nnaemeka Ezugwu)</option><option value="18674">Quantum of Tzolis (Akash Patel)</option><option value="8907">Releven Tigers FC (Stephen Rudd)</option><option value="3353600">Rice to meet you (Darius Goodarzi)</option><option value="647222">RLN ⭐️ (Sunny Sharma)</option><option value="6046918">RV&#39;s Red Devils (Rahul Vahi)</option><option value="2154102">Skill McGill (Kartar Gill)</option><option value="44716">Son of a Doge � (M B)</option><option value="983354">Sporting Club MarRow (Kris McCarthy)</option><option value="2473838">TODHFODH FC (Sahil Vora)</option><option value="3170010">Vigtorious (Vignesh Ramesh)</option></select></div>
+    <p class="stat-note"><i class="lu-dot was"></i> last season &nbsp; <i class="lu-dot"></i> this season. Each line runs from the lowest to the highest in the league over both seasons.</p>
+    <div id="lu" class="lu"></div>
+    <script type="application/json" id="lu-data">{"habits": [["Goes with the popular captain", "% of weeks"], ["Changes captain", "% of weeks"], ["Transfers in the last 3 hours", "%"], ["Transfers", "a week"], ["Hits", "in 10 weeks"], ["Rare picks in the eleven", "a week"], ["Four or five at the back", "% of weeks"], ["Money left in the bank", "\u00a3m"]], "managers": [{"id": 37784, "name": "Milen Kindekov", "now": [[67, "69"], [47, "47"], [15, "14"], [51, "0.9"], [0, "0.0"], [41, "1.9"], [33, "25"], [89, "2.2"]], "team": "Pamparam \u2b50\ufe0f\u2b50\ufe0f\u2b50\ufe0f", "was": [[73, "74"], [54, "54"], [0, "0"], [71, "1.0"], [17, "0.5"], [51, "2.4"], [87, "55"], [34, "0.9"]]}, {"id": 6033716, "name": "Jay Curtis", "now": [[50, "56"], [80, "80"], [9, "8"], [34, "0.8"], [0, "0.0"], [37, "1.8"], [56, "38"], [40, "1.1"]], "team": "It was actually Eze", "was": [[42, "50"], [51, "51"], [10, "10"], [75, "1.1"], [42, "1.3"], [100, "4.5"], [87, "55"], [55, "1.4"]]}, {"id": 39248, "name": "Bluehomie -YouTube-", "now": [[33, "44"], [87, "87"], [8, "8"], [42, "0.8"], [0, "0.0"], [36, "1.7"], [100, "62"], [74, "1.9"]], "team": "Bluehomie (YouTube)", "was": [[63, "66"], [54, "54"], [6, "5"], [64, "1.0"], [0, "0.0"], [63, "2.9"], [73, "47"], [100, "2.4"]]}, {"id": 59457, "name": "Amit Putty", "now": [[67, "69"], [80, "80"], [7, "7"], [59, "0.9"], [20, "0.6"], [62, "2.9"], [44, "31"], [42, "1.1"]], "team": "Anti Algo FPL", "was": [[56, "61"], [54, "54"], [9, "9"], [100, "1.2"], [93, "2.9"], [53, "2.4"], [31, "24"], [73, "1.8"]]}, {"id": 44716, "name": "M B", "now": [[75, "75"], [40, "40"], [86, "83"], [34, "0.8"], [0, "0.0"], [38, "1.8"], [22, "19"], [47, "1.3"]], "team": "Son of a Doge \ufffd", "was": [[73, "74"], [41, "41"], [100, "97"], [71, "1.0"], [25, "0.8"], [53, "2.5"], [59, "39"], [27, "0.8"]]}, {"id": 663525, "name": "Aman Sharma", "now": [[75, "75"], [33, "33"], [39, "38"], [42, "0.8"], [0, "0.0"], [0, "0.1"], [0, "6"], [89, "2.2"]], "team": "2UCL \u003e Arsenal \u2606\u2606", "was": [[77, "76"], [54, "54"], [39, "38"], [64, "1.0"], [0, "0.0"], [43, "2.0"], [12, "13"], [54, "1.4"]]}, {"id": 3353600, "name": "Darius Goodarzi", "now": [[58, "62"], [73, "73"], [0, "0"], [42, "0.8"], [0, "0.0"], [17, "0.9"], [11, "12"], [83, "2.1"]], "team": "Rice to meet you", "was": [[77, "76"], [51, "51"], [2, "2"], [100, "1.2"], [84, "2.6"], [58, "2.7"], [22, "18"], [68, "1.7"]]}, {"id": 18674, "name": "Akash Patel", "now": [[92, "88"], [27, "27"], [94, "92"], [34, "0.8"], [0, "0.0"], [27, "1.3"], [22, "19"], [62, "1.6"]], "team": "Quantum of Tzolis", "was": [[80, "79"], [43, "43"], [50, "49"], [64, "1.0"], [0, "0.0"], [49, "2.3"], [12, "13"], [24, "0.7"]]}, {"id": 2154102, "name": "Kartar Gill", "now": [[33, "44"], [100, "100"], [26, "25"], [68, "1.0"], [40, "1.2"], [27, "1.3"], [11, "12"], [25, "0.8"]], "team": "Skill McGill", "was": [[17, "32"], [73, "73"], [25, "24"], [79, "1.1"], [59, "1.8"], [48, "2.2"], [26, "21"], [40, "1.1"]]}, {"id": 3198222, "name": "Kelvin Ampene", "now": [[83, "81"], [0, "0"], [13, "12"], [0, "0.5"], [0, "0.0"], [21, "1.1"], [22, "19"], [3, "0.3"]], "team": "Artetecture", "was": [[59, "63"], [8, "8"], [8, "8"], [25, "0.7"], [76, "2.4"], [85, "3.9"], [17, "16"], [12, "0.5"]]}, {"id": 5399674, "name": "Martin Borizanov", "now": [[83, "81"], [40, "40"], [66, "64"], [51, "0.9"], [0, "0.0"], [26, "1.2"], [22, "19"], [9, "0.4"]], "team": "Martin\u0027s Team", "was": [[42, "50"], [24, "24"], [36, "35"], [4, "0.5"], [0, "0.0"], [91, "4.1"], [26, "21"], [9, "0.4"]]}, {"id": 647222, "name": "Sunny Sharma", "now": [[100, "94"], [53, "53"], [43, "42"], [34, "0.8"], [20, "0.6"], [9, "0.5"], [11, "12"], [61, "1.6"]], "team": "RLN \u2b50\ufe0f", "was": [[84, "82"], [49, "49"], [33, "32"], [75, "1.1"], [25, "0.8"], [35, "1.7"], [26, "21"], [68, "1.7"]]}, {"id": 848041, "name": "Evros Stephanou", "now": [[83, "81"], [67, "67"], [0, "0"], [51, "0.9"], [0, "0.0"], [21, "1.1"], [0, "6"], [40, "1.1"]], "team": "Calafiori Dreamin\u0027", "was": null}, {"id": 2970012, "name": "Claude-Noel Tamakloe", "now": [[75, "75"], [73, "73"], [24, "23"], [42, "0.8"], [0, "0.0"], [30, "1.4"], [22, "19"], [37, "1.0"]], "team": "LUCEROS", "was": [[66, "68"], [51, "51"], [24, "23"], [71, "1.0"], [17, "0.5"], [52, "2.4"], [31, "24"], [38, "1.0"]]}, {"id": 2473838, "name": "Sahil Vora", "now": [[83, "81"], [27, "27"], [6, "6"], [68, "1.0"], [40, "1.2"], [43, "2.0"], [33, "25"], [13, "0.5"]], "team": "TODHFODH FC", "was": [[80, "79"], [32, "32"], [22, "21"], [100, "1.2"], [84, "2.6"], [75, "3.4"], [36, "26"], [31, "0.9"]]}, {"id": 33354, "name": "Nnaemeka Ezugwu", "now": [[50, "56"], [47, "47"], [0, "0"], [76, "1.1"], [60, "1.9"], [23, "1.1"], [22, "19"], [0, "0.2"]], "team": "Project X", "was": [[66, "68"], [51, "51"], [16, "15"], [71, "1.0"], [17, "0.5"], [44, "2.1"], [54, "37"], [5, "0.3"]]}, {"id": 250340, "name": "Adam Quinney", "now": [[67, "69"], [33, "33"], [0, "0"], [51, "0.9"], [40, "1.2"], [54, "2.5"], [0, "6"], [70, "1.8"]], "team": "Papua New Quinney", "was": [[77, "76"], [59, "59"], [28, "28"], [75, "1.1"], [34, "1.1"], [42, "2.0"], [82, "53"], [39, "1.1"]]}, {"id": 6046918, "name": "Rahul Vahi", "now": [[58, "62"], [13, "13"], [0, "0"], [59, "0.9"], [0, "0.0"], [72, "3.3"], [44, "31"], [11, "0.4"]], "team": "RV\u0027s Red Devils", "was": null}, {"id": 2332168, "name": "ALEXIS DRITSAS", "now": [[58, "62"], [80, "80"], [41, "40"], [59, "0.9"], [20, "0.6"], [55, "2.6"], [44, "31"], [44, "1.2"]], "team": "North London Forever", "was": [[49, "55"], [51, "51"], [9, "9"], [96, "1.2"], [76, "2.4"], [98, "4.4"], [54, "37"], [41, "1.1"]]}, {"id": 3170010, "name": "Vignesh Ramesh", "now": [[75, "75"], [40, "40"], [11, "11"], [85, "1.1"], [100, "3.1"], [30, "1.4"], [56, "38"], [25, "0.8"]], "team": "Vigtorious", "was": null}, {"id": 983354, "name": "Kris McCarthy", "now": [[0, "19"], [80, "80"], [13, "12"], [68, "1.0"], [80, "2.5"], [40, "1.9"], [0, "6"], [89, "2.2"]], "team": "Sporting Club MarRow", "was": [[42, "50"], [59, "59"], [28, "27"], [89, "1.2"], [67, "2.1"], [55, "2.6"], [45, "32"], [16, "0.6"]]}, {"id": 1371944, "name": "Panagiotis Pyrgas", "now": [[42, "50"], [33, "33"], [45, "44"], [68, "1.0"], [40, "1.2"], [40, "1.9"], [56, "38"], [76, "1.9"]], "team": "Ampaloi FC", "was": null}, {"id": 8907, "name": "Stephen Rudd", "now": [[42, "50"], [73, "73"], [0, "0"], [59, "0.9"], [40, "1.2"], [70, "3.2"], [33, "25"], [23, "0.7"]], "team": "Releven Tigers FC", "was": [[14, "29"], [78, "78"], [2, "2"], [86, "1.1"], [59, "1.8"], [99, "4.5"], [31, "24"], [52, "1.4"]]}], "of": 19, "spotted": 9}</script>
+  </div>
+  <div class="vt-pane" data-pane="honours">
+    <p class="stat-note">Who would have won if today's members had always played together. Not real titles: it uses everyone's FPL totals from seasons with at least five of us. <strong>Sunny Sharma 4, Milen Kindekov 4, Aman Sharma 4, M B 3, Akash Patel 1, Amit Putty 1, Kartar Gill 1.</strong></p>
+    <div class="table-wrap"><table class="had"><thead><tr><th>Season</th><th>Winner</th><th class="num">Points</th><th class="num">World</th><th class="num">Playing</th></tr></thead><tbody>
+    <tr><td>2025/26</td><td><strong>Sunny Sharma</strong><div class="had-note">64 ahead of Milen Kindekov</div></td><td class="num bold">2,373</td><td class="num">25,782</td><td class="num muted">23</td></tr>
+    <tr><td>2024/25</td><td><strong>Akash Patel</strong><div class="had-note">31 ahead of Adam Quinney</div></td><td class="num bold">2,578</td><td class="num">19,303</td><td class="num muted">22</td></tr>
+    <tr><td>2023/24</td><td><strong>M B</strong><div class="had-note">4 ahead of Adam Quinney</div></td><td class="num bold">2,516</td><td class="num">53,042</td><td class="num muted">21</td></tr>
+    <tr><td>2022/23</td><td><strong>Milen Kindekov</strong><div class="had-note">14 ahead of Adam Quinney</div></td><td class="num bold">2,546</td><td class="num">64,338</td><td class="num muted">19</td></tr>
+    <tr><td>2021/22</td><td><strong>Milen Kindekov</strong><div class="had-note">level with Jay Curtis, better world rank</div></td><td class="num bold">2,647</td><td class="num">5,513</td><td class="num muted">18</td></tr>
+    <tr><td>2020/21</td><td><strong>Milen Kindekov</strong><div class="had-note">88 ahead of Aman Sharma</div></td><td class="num bold">2,565</td><td class="num">704th</td><td class="num muted">18</td></tr>
+    <tr><td>2019/20</td><td><strong>Aman Sharma</strong><div class="had-note">119 ahead of Sunny Sharma</div></td><td class="num bold">2,385</td><td class="num">4,366</td><td class="num muted">17</td></tr>
+    <tr><td>2018/19</td><td><strong>Aman Sharma</strong><div class="had-note">15 ahead of Jay Curtis</div></td><td class="num bold">2,388</td><td class="num">9,343</td><td class="num muted">16</td></tr>
+    <tr><td>2017/18</td><td><strong>M B</strong><div class="had-note">69 ahead of Sahil Vora</div></td><td class="num bold">2,293</td><td class="num">17,227</td><td class="num muted">15</td></tr>
+    <tr><td>2016/17</td><td><strong>Sunny Sharma</strong><div class="had-note">108 ahead of Nnaemeka Ezugwu</div></td><td class="num bold">2,386</td><td class="num">1,294</td><td class="num muted">14</td></tr>
+    <tr><td>2015/16</td><td><strong>Aman Sharma</strong><div class="had-note">112 ahead of Amit Putty</div></td><td class="num bold">2,191</td><td class="num">50,147</td><td class="num muted">12</td></tr>
+    <tr><td>2014/15</td><td><strong>Aman Sharma</strong><div class="had-note">12 ahead of ALEXIS DRITSAS</div></td><td class="num bold">2,114</td><td class="num">42,889</td><td class="num muted">14</td></tr>
+    <tr><td>2013/14</td><td><strong>M B</strong><div class="had-note">150 ahead of Kartar Gill</div></td><td class="num bold">2,431</td><td class="num">4,018</td><td class="num muted">11</td></tr>
+    <tr><td>2012/13</td><td><strong>Sunny Sharma</strong><div class="had-note">198 ahead of Kartar Gill</div></td><td class="num bold">2,226</td><td class="num">7,731</td><td class="num muted">10</td></tr>
+    <tr><td>2011/12</td><td><strong>Amit Putty</strong><div class="had-note">189 ahead of Sunny Sharma</div></td><td class="num bold">2,193</td><td class="num">6,286</td><td class="num muted">10</td></tr>
+    <tr><td>2010/11</td><td><strong>Milen Kindekov</strong><div class="had-note">65 ahead of Sunny Sharma</div></td><td class="num bold">1,988</td><td class="num">100,154</td><td class="num muted">7</td></tr>
+    <tr><td>2009/10</td><td><strong>Sunny Sharma</strong><div class="had-note">65 ahead of Kartar Gill</div></td><td class="num bold">2,123</td><td class="num">169,090</td><td class="num muted">5</td></tr>
+    <tr><td>2008/09</td><td><strong>Kartar Gill</strong><div class="had-note">1 ahead of Aman Sharma</div></td><td class="num bold">1,794</td><td class="num">283,927</td><td class="num muted">7</td></tr>
+    </tbody></table></div>
+  </div>
+  <div class="vt-pane on" data-pane="table">
   <p class="stat-note">
     League average this gameweek: <strong>85.9</strong>
     
@@ -14761,6 +15057,8 @@
   </table>
   </div>
   
+  </div>
+  </div>
 </div>
 
 
@@ -15430,7 +15728,7 @@
 
 
 <div class="footer">
-  Generated by <strong>fpl-scraper</strong> &middot; Data: fantasy.premierleague.com &middot; 2026-12-23 07:45 UTC
+  Generated by <strong>fpl-scraper</strong> &middot; Data: fantasy.premierleague.com &middot; 2026-12-23 08:26 UTC
 </div>
 
 </div>
@@ -15639,6 +15937,7 @@
         function old() { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); done(ok); }
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function() { done(true); }, old); else old();
       }
+      
       function show(id) {
         var c = info.cards[id];
         if (!c) id = '';
@@ -15669,13 +15968,14 @@
           });
           if (stand.length) { var g = add(card, 'button', 'vt-tab', 'Where I stand'); g.type = 'button'; g.addEventListener('click', function() { document.getElementById('stand-title').scrollIntoView(); }); }
         }
+        
         drawStrips(c ? id : '');
         var name = c ? c.team : '';
         ['race-who', 'weekend-who'].forEach(function(s) { choose(s, id, name); });
         /* Face-Off: if you are already the second manager, swap rather than face yourself. */
         var A = document.getElementById('fo-a'), B = document.getElementById('fo-b');
         if (c && A && B && B.value === id) { B.value = A.value; }
-        if (c) ['progression-select', 'fo-a', 'yf-m', 'bench-select'].forEach(function(s) { choose(s, id, name); });
+        if (c) ['progression-select', 'fo-a', 'yf-m', 'bench-select', 'lu-who'].forEach(function(s) { choose(s, id, name); });
       }
       who.addEventListener('change', function() {
         try { if (who.value) localStorage.setItem('dossier-me', who.value); else localStorage.removeItem('dossier-me'); } catch (e) {}
@@ -15691,6 +15991,33 @@
     })();
   } catch(e) { console.warn('That\'s me error:', e); }
 
+
+  /* ===== Your habits, last season and this ===== */
+  try {
+    (function() {
+      var src = document.getElementById('lu-data'), box = document.getElementById('lu'), who = document.getElementById('lu-who');
+      if (!src || !box || !who) return;
+      var data = JSON.parse(src.textContent);
+      function el(p, tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; p.appendChild(e); return e; }
+      function draw() {
+        var m = data.managers.filter(function(x) { return String(x.id) === who.value; })[0];
+        box.textContent = '';
+        if (!m) return;
+        if (!m.was) el(box, 'p', 'stat-note', 'Not in the league last season, so only this season shows.');
+        data.habits.forEach(function(h, i) {
+          var row = el(box, 'div', 'lu-row'), top = el(row, 'div', 'lu-top');
+          el(top, 'strong', '', h[0]);
+          var money = h[1] === '\u00A3m', say = function(x) { return money ? '\u00A3' + x[1] + 'm' : x[1]; };
+          el(top, 'span', '', (m.was ? say(m.was[i]) + ' \u2192 ' : '') + say(m.now[i]) + (money ? '' : (h[1].charAt(0) === '%' ? '' : ' ') + h[1]));
+          var line = el(row, 'div', 'lu-line');
+          if (m.was) el(line, 'i', 'lu-dot was').style.left = m.was[i][0] + '%';
+          el(line, 'i', 'lu-dot').style.left = m.now[i][0] + '%';
+        });
+      }
+      who.addEventListener('change', draw);
+      draw();
+    })();
+  } catch(e) { console.warn('Habits error:', e); }
 
   /* ===== 1. Season Progression Table (dropdown-driven) ===== */
   try {
