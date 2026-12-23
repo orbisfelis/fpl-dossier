@@ -677,6 +677,44 @@
   .wk-story { list-style: none; margin: 10px 0 18px; }
   .wk-story li { display: flex; gap: 10px; padding: 5px 0; font-size: 12px; border-top: 1px solid var(--border); }
   .wk-story li span { flex: 0 0 66px; color: var(--muted); }
+  @media (min-width: 900px) { .watch { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 28px; } }
+  .watch li div div { font-weight: 400; margin-top: 2px; }
+  .watch li div .muted { flex: none; color: var(--muted); }
+  .had td, .had th { padding-left: 6px; padding-right: 6px; }
+  .had-note { font-size: 11px; color: var(--muted); }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .legend-row i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 28px; margin: 4px 0 12px; }
+  .run-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text); }
+  .run-top strong, .run-top b { color: var(--strong); }
+  .run-dots { display: flex; gap: 3px; margin-top: 5px; }
+  .run-dots i { flex: 0 1 16px; height: 8px; border-radius: 2px; background: var(--green); }
+  .bar-in { position: absolute; left: 6px; top: 0; line-height: 22px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.8); }
+  .bar-in.out { left: 20%; margin-left: 6px; color: var(--text); text-shadow: none; }
+  .origs, .lu { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 28px; margin: 4px 0 18px; }
+  .orig-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--strong); }
+  .orig-dots { display: flex; gap: 4px; margin: 4px 0 2px; }
+  .orig-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--border); vertical-align: -2px; }
+  .orig-dot.in { background: var(--green); }
+  .orig-dot.again { background: none; box-shadow: inset 0 0 0 3px var(--green); }
+  .lu-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+  .lu-top strong { color: var(--strong); }
+  .lu-line { position: relative; height: 2px; margin: 12px 7px 8px; background: var(--border); }
+  .lu-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--line-you); vertical-align: -2px; }
+  .lu-dot.was { background: var(--card); box-shadow: inset 0 0 0 2px var(--muted); }
+  .lu-line .lu-dot { position: absolute; top: -5px; margin-left: -6px; }
+  .wrap-card { margin-top: 10px; }
+  .wrap-face { min-height: 128px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; text-align: center; }
+  .wrap-face [hidden] { display: none; }
+  .wrap-q { font-size: 13px; color: var(--muted); }
+  .wrap-a { font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--strong); }
+  .wrap-s { font-size: 13px; color: var(--text); }
+  .wrap-row { display: flex; justify-content: space-between; align-items: center; }
+  .wrap-row .vt-tab { margin: 0; }
+  .wrap-row .vt-tab:disabled { opacity: .35; cursor: default; }
+  .wrap-count { font-size: 12px; color: var(--muted); }
+  .run.bad .run-dots i { background: #f39c12; }
+  .run-over { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-bottom: 18px; }
   .wk-story li.lead { font-weight: 700; color: var(--strong); }
   .wk-table th, .wk-table td { text-align: center; }
   .wk-table th:first-child, .wk-table td:first-child { text-align: left; }
@@ -882,6 +920,8 @@
       {% for m in race.managers|sort(attribute="name") %}<option value="{{ m.id }}">{{ m.name }} ({{ m.manager }})</option>{% endfor %}
     </select></div>
   <div class="me-card" id="me-card" hidden></div>
+  {% if wrap %}<div class="me-card wrap-card" id="wrap-card" hidden></div>
+  <p class="stat-note" id="wrap-hint"><strong>{{ wrap.title }} is here.</strong> Pick your team above to open yours.</p>{% endif %}
 </div>
 
 {# ==================== THE WEEK IN WORDS ==================== #}
@@ -908,6 +948,14 @@
     <div class="hdr-sub">{{ league_name }} &mdash; GW{{ event }}</div>
   </div>
 
+  {% if still_going %}<div class="vt">
+  {{ view_tabs([("awards", "Awards"), ("runs", "Still Going")], "Hall of Fame view") }}
+  <div class="vt-pane" data-pane="runs">
+    <p class="stat-note">Runs that are still alive, in gameweeks. One line a manager. A captain blank is 3 points or fewer. Will they last another week?</p>
+    <div class="runs">{% for r in still_going.rows %}<div class="run{{ " bad" if r.bad }}"><div class="run-top"><span><strong>{{ r.entry_name }}</strong> {{ r.text }}</span><b>{{ r.weeks }}</b></div><div class="run-dots" aria-hidden="true">{% for _ in range(r.weeks) %}<i></i>{% endfor %}</div></div>{% endfor %}</div>
+    {% if still_going.over %}<p class="run-over"><strong>Ended this week:</strong> {% for r in still_going.over %}{{ r.entry_name }}, {{ r.text }} ({{ r.weeks }}){{ "; " if not loop.last else "." }}{% endfor %}</p>{% endif %}
+  </div>
+  <div class="vt-pane on" data-pane="awards">{% endif %}
   <div class="cards-row cards-3">
     {{ big_card("Top of the Pile", "Highest overall points", top_overall, "total_points", icon=icon_trophy(), accent="green") }}
 
@@ -965,6 +1013,8 @@
     {{ small_card("Teacher's Pet", "Most captain points (season)", teachers_pet, "total_captain_pts", icon=icon_captain(), accent="green") }}
     {{ small_card("Balls of Steel", "Most differential captain picks", balls_of_steel, "avg_captain_popularity", icon=icon_shield(), accent="green", value_fmt="pct") }}
   </div>
+  {% if still_going %}</div>
+  </div>{% endif %}
 </div>
 
 {# ==================== HALL OF SHAME ==================== #}
@@ -1197,7 +1247,7 @@
 
   <h3 class="sub-title" style="margin-top:22px;">The Title Race</h3>
   <div class="vt">
-  {{ view_tabs([("table", "Table"), ("chart", "Chart"), ("laps", "Time on top")], "Title race view") }}
+  {{ view_tabs([("table", "Table"), ("chart", "Chart"), ("laps", "Time on top")] + ([("calls", "Big calls")] if title_calls else []), "Title race view") }}
   <div class="vt-pane" data-pane="chart">
     <p class="stat-note">Points behind the leader after each gameweek. The top three are in colour. Choose anyone from the list, or tap a grey line.</p>
     <div class="race-pick"><label for="race-who">Show me</label>
@@ -1213,6 +1263,12 @@
     {% for r in weekend.laps %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-fill green" style="width:{{ (100 * r.slots / weekend.laps[0].slots)|round(1) }}%"></div></div><span class="bar-val">{{ r.slots }}</span></div>
     {% endfor %}</div>
   </div>
+  {% if title_calls %}<div class="vt-pane" data-pane="calls">
+    <p class="stat-note">The Pick That Moved the Title: the captains picked over the popular choice that shifted someone's title chance most since GW6. "Without" is the chance they would have had that week with the popular captain. They had to own both. Hindsight, not skill.</p>
+    <div class="table-wrap"><table class="had"><thead><tr><th class="ctr">GW</th><th>Captain</th><th class="num">Points</th><th class="num">Without</th><th class="num">With</th></tr></thead><tbody>
+    {% for r in title_calls %}<tr><td class="ctr{{ ' bold' if r.event == event }}">{{ r.event }}</td><td><strong>{{ r.captain }}</strong>, not {{ r.crowd }}<div class="had-note">{{ r.entry_name }}</div></td><td class="num bold {{ 'pos' if r.swing > 0 else 'neg' }}">{{ "%+d"|format(r.swing) }}</td><td class="num muted">{{ odds_pct(r.was) }}</td><td class="num bold">{{ odds_pct(r.now) }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  </div>{% endif %}
   <div class="vt-pane on" data-pane="table">
   <p class="stat-note">League-rank history: time spent on top, the peak, and how far they fell from it.</p>
   <div class="table-wrap">
@@ -1239,6 +1295,14 @@
   </div>
   </div>
   </div>
+
+  {% if drop_zone %}
+  <h3 class="sub-title">The Drop Zone</h3>
+  <p class="stat-note">Chance of finishing in the bottom three. {% if drop_zone.live > 3 %}{{ drop_zone.live }} managers could still go either way. {% endif %}The same method as the title odds, turned upside down and tested on last season's table. An estimate, and one good chip can move it. Anyone missing is under 1%.</p>
+  <div class="bar-chart">
+  {% for r in drop_zone.rows %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-fill red" style="width:{{ r.pct|round(1) }}%"></div></div><span class="bar-val">{{ odds_pct(r.pct) }}</span></div>
+  {% endfor %}</div>
+  {% endif %}
 </div>
 
 {# ==================== THE CHOP ==================== #}
@@ -1296,6 +1360,9 @@
     <div>
       {% if top_scorers %}
       <h3 class="sub-title">Top FPL Scorers &mdash; GW{{ event }}</h3>
+      <div class="vt">
+      {{ view_tabs([("table", "Table"), ("had", "Who had him?"), ("season", "Season hauls")], "Top scorers view") }}
+      <div class="vt-pane on" data-pane="table">
       <div class="table-wrap">
       <table>
         <thead><tr><th style="width:28px">#</th><th>Player</th><th>Team</th><th class="num">Points</th></tr></thead>
@@ -1305,6 +1372,21 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
+      </div>
+      <div class="vt-pane" data-pane="had">
+        <p class="stat-note">Everyone who scored 10 or more, and how many of the {{ who_had.of }} of us it helped. "Played" includes substitutes who came on and Bench Boosts.</p>
+        {% if who_had.week %}<div class="table-wrap"><table class="had"><thead><tr><th>Player</th><th class="num">Pts</th><th class="num">Captain</th><th class="num">Played</th><th class="num">Bench</th><th class="num">Without</th></tr></thead><tbody>
+        {% for r in who_had.week %}<tr><td><strong>{{ r.web_name }}</strong> <span class="muted">{{ r.team }}</span>{% if r.note %}<div class="had-note">{{ r.note }}</div>{% endif %}</td><td class="num bold">{{ r.pts }}</td>{% for k in ("captain", "played", "bench") %}<td class="num{{ '' if r[k] else ' muted' }}{{ ' neg' if k == 'bench' and r[k] }}">{{ r[k] or "–" }}</td>{% endfor %}<td class="num muted">{{ r.without }}</td></tr>
+        {% endfor %}</tbody></table></div>{% else %}<p class="stat-note">Nobody reached 10 this week.</p>{% endif %}
+      </div>
+      <div class="vt-pane" data-pane="season">
+        <p class="stat-note">{{ who_had.total }} scores of 10 or more this season by a player one of us owned. The number is how many counted for you. "Just sold" means sold in the four gameweeks up to the haul, Wildcards and Free Hits aside.</p>
+        <div class="legend-row"><span><i class="bar-seg captain"></i>Captain</span><span><i class="bar-seg tx-gain"></i>Played</span><span><i class="bar-seg tx-loss"></i>On the bench</span><span><i class="bar-seg hits"></i>Just sold</span></div>
+        <div class="bar-chart">
+        {% for r in who_had.season %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-stack" style="width:{{ (100 * (r.captain + r.played + r.bench + r.sold) / who_had.scale)|round(1) }}%">{% for k, c, t in (("captain", "captain", "Captain"), ("played", "tx-gain", "Played"), ("bench", "tx-loss", "On the bench"), ("sold", "hits", "Just sold")) %}{% if r[k] %}<div class="bar-seg {{ c }}" style="flex:{{ r[k] }}" title="{{ t }}: {{ r[k] }}"></div>{% endif %}{% endfor %}</div></div><span class="bar-val">{{ r.captain + r.played }}</span></div>
+        {% endfor %}</div>
+      </div>
       </div>
       {% endif %}
 
@@ -2014,6 +2096,13 @@
 {# ==================== CRYSTAL BALL ==================== #}
 <div id="crystal" class="section">
   {{ section_bar("10", "Crystal Ball", "Projected points for GW" ~ next_event) }}
+  {% if watch %}
+  <h3 class="sub-title">What to Watch in GW{{ next_event }}</h3>
+  <p class="stat-note">The matches that split the top five: {% for m in watch.top %}{{ m.name }}{% if m.gap %} (&minus;{{ m.gap }}){% endif %}{{ ", " if not loop.last }}{% endfor %}. Players only some of them have, going by the GW{{ event }} teams, so new transfers don't count. Times are UK.</p>
+  <ul class="wk-story watch">{% for g in watch.games %}<li><span>{{ g.when }}</span><div><strong>{{ g.game }}</strong>{% for p in g.players %}<div>{{ p.name }}: <span class="muted">{{ p.text }}</span></div>{% endfor %}</div></li>{% endfor %}</ul>
+  {% if watch.doubts %}<p class="stat-note"><strong>Doubts:</strong> {% for p in watch.doubts %}{{ p.name }} ({{ p.team }}), {{ p.text }}, in {{ p.owners }} of our teams{{ "; " if not loop.last else "." }}{% endfor %} Check again before the deadline.</p>{% endif %}
+  <h3 class="sub-title">Projected Points</h3>
+  {% endif %}
   <p class="stat-note">Each manager's current squad projected onto the upcoming gameweek using FPL's expected points (captain doubled). A forecast, not a promise.</p>
   <div class="table-wrap">
   <table>
@@ -2231,6 +2320,21 @@
   </div>
 
   <h3 class="sub-title" style="margin-top:18px;">Where Your Season Came From</h3>
+  <div class="vt">
+  {{ view_tabs([("table", "Table"), ("pos", "By position"), ("club", "By club")], "Where your season came from view") }}
+  <div class="vt-pane" data-pane="pos" style="--fb-wide:4; --fb-narrow:4;">
+    <p class="stat-note">Points from each position against the league average, captain's double left out. It shows shape, not quality: five at the back means more points from defence and fewer elsewhere. <span class="key" style="background:rgba(47,126,216,.6)"></span> more than average, <span class="key" style="background:rgba(217,130,43,.6)"></span> less, stronger for further away.</p>
+    <div class="fb-head"><span></span><div class="fb-cells">{% for c in shape.pos %}<i>{{ c }}</i>{% endfor %}</div></div>
+    {% for r in shape.by_pos %}<div class="fb-row"><span class="fb-name">{{ r.entry_name }}</span><div class="fb-cells">{% for c in r.cells %}<i style="background:rgba({{ '47,126,216' if c.up else '217,130,43' }},{{ c.shade }})" title="{{ c.c }}: {{ c.pts }} points">{{ "%+d"|format(c.diff) if c.diff else 0 }}</i>{% endfor %}</div></div>
+    {% endfor %}
+  </div>
+  <div class="vt-pane" data-pane="club" style="--fb-wide:10; --fb-narrow:10;">
+    <p class="stat-note">The ten clubs that have given us the most points, and who has had more or less from each than the league average. <span class="key" style="background:rgba(47,126,216,.6)"></span> more than average, <span class="key" style="background:rgba(217,130,43,.6)"></span> less, stronger for further away.</p>
+    <div class="fb-head"><span></span><div class="fb-cells">{% for c in shape.clubs %}<i>{{ c }}</i>{% endfor %}</div></div>
+    {% for r in shape.by_club %}<div class="fb-row"><span class="fb-name">{{ r.entry_name }}</span><div class="fb-cells">{% for c in r.cells %}<i style="background:rgba({{ '47,126,216' if c.up else '217,130,43' }},{{ c.shade }})" title="{{ c.c }}: {{ c.pts }} points">{{ "%+d"|format(c.diff) if c.diff else 0 }}</i>{% endfor %}</div></div>
+    {% endfor %}
+  </div>
+  <div class="vt-pane on" data-pane="table">
   <p class="stat-note">Exact decomposition of every total: starting-XI points + captaincy bonus &minus; hits. Deltas vs the league average (baseline {{ attribution_base.total }} = {{ attribution_base.squad }} squad + {{ attribution_base.cap }} captaincy &minus; {{ attribution_base.hits }} hits).</p>
   <div class="table-wrap">
   <table>
@@ -2253,6 +2357,8 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
+  </div>
   </div>
 </div>
 
@@ -2294,6 +2400,16 @@
     </tbody>
   </table>
   </div>
+
+  {% if fixing %}
+  <h3 class="sub-title" style="margin-top:18px;">Fixing v Fiddling</h3>
+  <p class="stat-note">What a transfer gained over the next four gameweeks, before hits, for the whole league. A fix sells someone who played under 60 minutes the week before. A fiddle sells someone who was playing. Wildcards and Free Hits are left out.</p>
+  {% set top = [fixing.fix.gain, fixing.fiddle.gain, 1]|max %}
+  <div class="bar-chart">
+  {% for t, x, c in (("Fix", fixing.fix, "green"), ("Fiddle", fixing.fiddle, "slate")) %}<div class="bar-row"><span class="bar-label">{{ t }} ({{ x.n }})</span><div class="bar-track"><div class="bar-fill {{ c }}" style="width:{{ (100 * [x.gain, 0]|max / top)|round(1) }}%"></div></div><span class="bar-val">{{ "%+.1f"|format(x.gain) }}</span></div>
+  {% endfor %}</div>
+  <p class="stat-note">{{ fixing.fiddle.lost }}% of fiddles lost points, against {{ fixing.fix.lost }}% of fixes.{% if fixing.last %} Last season it was {{ "%+.1f"|format(fixing.last.fix.gain) }} for a fix and {{ "%+.1f"|format(fixing.last.fiddle.gain) }} for a fiddle.{% endif %}{% if fixing.now[0] + fixing.now[1] %} This week we made {{ fixing.now[0] }} fix{{ "" if fixing.now[0] == 1 else "es" }} and {{ fixing.now[1] }} fiddle{{ "" if fixing.now[1] == 1 else "s" }}.{% endif %}</p>
+  {% endif %}
 
   {% if should_kept %}
   <h3 class="sub-title" style="margin-top:18px;">Should've Kept Him</h3>
@@ -2492,7 +2608,7 @@
   {{ section_bar("16", "Alternative Tables", "If only one thing counted…") }}
 
   <div class="vt">
-  {{ view_tabs([("all", "The Multiverse"), ("cap", "Captaincy"), ("hits", "No hits"), ("nothing", "Did nothing"), ("perfect", "Perfect you")], "Which alternative table") }}
+  {{ view_tabs([("all", "The Multiverse"), ("cap", "Captaincy"), ("hits", "No hits"), ("nothing", "Did nothing"), ("perfect", "Perfect you")] + ([("orig", "The Originals")] if originals else []), "Which alternative table") }}
   <div class="vt-pane on" data-pane="all">
     <h3 class="sub-title">The Multiverse</h3>
     <p class="stat-note">Your league position if a different rule decided it. <span class="key" style="background:rgba(47,126,216,.5)"></span> better than real life, <span class="key" style="background:rgba(217,130,43,.55)"></span> worse; the stronger the colour, the bigger the move. The buttons above open the full tables.</p>
@@ -2568,6 +2684,11 @@
   </table>
   </div>
   </div>
+  {% if originals %}<div class="vt-pane" data-pane="orig">
+  <h3 class="sub-title">The Originals</h3>
+  <p class="stat-note">Who is left from each GW1 fifteen. <i class="orig-dot in"></i> never sold, <i class="orig-dot again"></i> sold and bought back, <i class="orig-dot"></i> gone. Free Hits don't count.</p>
+  <div class="origs">{% for r in originals %}<div class="orig"><div class="orig-top"><strong>{{ r.entry_name }}</strong><b>{{ r.kept }}</b></div><div class="orig-dots" aria-hidden="true">{% for _ in range(r.kept) %}<i class="orig-dot in"></i>{% endfor %}{% for _ in range(r.back) %}<i class="orig-dot again"></i>{% endfor %}{% for _ in range(r.gone) %}<i class="orig-dot"></i>{% endfor %}</div><div class="had-note">{{ r.names or "Nobody left" }}{% if r.again %}. Back again: {{ r.again }}{% endif %}</div></div>{% endfor %}</div>
+  </div>{% endif %}
   <div class="vt-pane" data-pane="perfect">
   <h3 class="sub-title">The Perfect You</h3>
   <p class="stat-note">Your ceiling season: same squads, same transfers, but the perfect hindsight XI every week, the perfect captain (of your actual starters), and zero hits. "Wasted" is the gap you personally created.</p>
@@ -2688,6 +2809,14 @@
   <div class="two-col">
     <div>
       <h3 class="sub-title">League Darlings</h3>
+      <div class="vt">
+      {{ view_tabs([("table", "Table"), ("rare", "Rare picks")], "League Darlings view") }}
+      <div class="vt-pane" data-pane="rare">
+        <p class="stat-note">The opposite of a darling: players in your eleven that at most three of us had. The bar is how many a week, the number on the right what each one scored on average. How many you pick is style. What they score has been mostly luck.</p>
+        <div class="bar-chart">{% for r in rare %}<div class="bar-row"><span class="bar-label">{{ r.entry_name }}</span><div class="bar-track"><div class="bar-fill slate" style="width:{{ (100 * r.per_week / (rare[0].per_week or 1))|round(1) }}%"></div><span class="bar-in{{ " out" if r.per_week < 0.2 * (rare[0].per_week or 1) }}">{{ "%.1f"|format(r.per_week) }}</span></div><span class="bar-val">{{ "%.1f"|format(r.avg) if r.avg is not none else "–" }}</span></div>
+        {% endfor %}</div>
+      </div>
+      <div class="vt-pane on" data-pane="table">
       <p class="stat-note">Most-owned players across the season (avg % of the league).</p>
       <div class="table-wrap">
       <table>
@@ -2698,6 +2827,8 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
+      </div>
       </div>
 
       <h3 class="sub-title" style="margin-top:18px;">The Ones That Got Away</h3>
@@ -2794,7 +2925,22 @@
 {% if last_season %}
 <div id="vs-last-season" class="section">
   {{ section_bar("20", "vs Last Season", "Same gameweek, one year on") }}
-
+  <div class="vt">
+  {{ view_tabs([("table", "Table")] + ([("habits", "Your habits")] if line_up else []) + ([("honours", "Honours Board")] if honours else []), "Last season view") }}
+  {% if line_up %}<div class="vt-pane" data-pane="habits">
+    <p class="stat-note">We hid the names and tried to match last season's managers to this season's on ten habits, with no scores involved. It picked the right person <strong>{{ line_up.spotted }} times out of {{ line_up.of }}</strong>. Guessing would get about one. Eight of the habits are below.</p>
+    <div class="race-pick"><label for="lu-who">Show me</label><select id="lu-who">{% for m in line_up.managers|sort(attribute="team") %}<option value="{{ m.id }}">{{ m.team }} ({{ m.name }})</option>{% endfor %}</select></div>
+    <p class="stat-note"><i class="lu-dot was"></i> last season &nbsp; <i class="lu-dot"></i> this season. Each line runs from the lowest to the highest in the league over both seasons.</p>
+    <div id="lu" class="lu"></div>
+    <script type="application/json" id="lu-data">{{ line_up|tojson }}</script>
+  </div>{% endif %}
+  {% if honours %}<div class="vt-pane" data-pane="honours">
+    <p class="stat-note">Who would have won if today's members had always played together. Not real titles: it uses everyone's FPL totals from seasons with at least five of us. <strong>{% for n, k in honours.titles %}{{ n }} {{ k }}{{ ", " if not loop.last else "." }}{% endfor %}</strong></p>
+    <div class="table-wrap"><table class="had"><thead><tr><th>Season</th><th>Winner</th><th class="num">Points</th><th class="num">World</th><th class="num">Playing</th></tr></thead><tbody>
+    {% for r in honours.rows %}<tr><td>{{ r.season }}</td><td><strong>{{ r.winner }}</strong><div class="had-note">{% if r.by %}{{ r.by }} ahead of {{ r.second }}{% else %}level with {{ r.second }}, better world rank{% endif %}</div></td><td class="num bold">{{ "{:,}".format(r.points) }}</td><td class="num">{{ r.rank|ordinal if r.rank and r.rank < 1000 else ("{:,}".format(r.rank) if r.rank else "–") }}</td><td class="num muted">{{ r.of }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  </div>{% endif %}
+  <div class="vt-pane on" data-pane="table">
   <p class="stat-note">
     League average this gameweek: <strong>{{ last_season.league_avg_now }}</strong>
     {% if last_season.league_avg_last is not none %}
@@ -2828,6 +2974,8 @@
   </table>
   </div>
   {% endif %}
+  </div>
+  </div>
 </div>
 {% endif %}
 
@@ -3406,6 +3554,47 @@
         function old() { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); done(ok); }
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function() { done(true); }, old); else old();
       }
+      {% if wrap %}
+      var wrapped = {{ wrap|tojson }};
+      function openWrap(c, id) {
+        var box = document.getElementById('wrap-card'), cards = c && wrapped.cards[id], at = 0;
+        document.getElementById('wrap-hint').hidden = !!cards;
+        box.textContent = ''; box.hidden = !cards;
+        if (!cards) return;
+        add(box, 'h3', '', wrapped.title);
+        var face = add(box, 'div', 'wrap-face'), row = add(box, 'div', 'wrap-row');
+        face.setAttribute('aria-live', 'polite');
+        var back = add(row, 'button', 'vt-tab', 'Back'), dots = add(row, 'span', 'wrap-count'), next = add(row, 'button', 'vt-tab', 'Next');
+        back.type = next.type = 'button';
+        function draw() {
+          var last = at === cards.length, k = cards[at];
+          face.textContent = '';
+          if (last) {
+            add(face, 'div', 'wrap-q', 'That\u2019s your lot');
+            add(face, 'div', 'me-strip', c.strip);
+            var s = add(face, 'button', 'vt-tab', 'Share it'); s.type = 'button';
+            s.addEventListener('click', function() {
+              var t = wrapped.title + ': ' + c.team + '\n' + c.strip + '\n' + cards.map(function(x) { return x[0].replace(/^Your b/, 'B').replace(/^(.*) aside, who did you play most\?$/, 'Most played after $1') + ': ' + x[1]; }).join('\n');
+              if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) navigator.share({ text: t }).catch(function() {});
+              else copy(t, function(ok) { s.textContent = ok ? 'Copied, paste it in the chat' : 'Could not copy'; });
+            });
+          } else {
+            add(face, 'div', 'wrap-q', k[0]);
+            var a = add(face, 'div', 'wrap-a', k[1]), b = add(face, 'div', 'wrap-s', k[2]);
+            if (k[3]) {
+              a.hidden = b.hidden = true;
+              var r = add(face, 'button', 'vt-tab', 'Show me'); r.type = 'button';
+              r.addEventListener('click', function() { a.hidden = b.hidden = false; r.remove(); k[3] = false; });
+            }
+          }
+          back.disabled = !at; next.disabled = last;
+          dots.textContent = (at + 1) + ' of ' + (cards.length + 1);
+        }
+        back.addEventListener('click', function() { at--; draw(); });
+        next.addEventListener('click', function() { at++; draw(); });
+        draw();
+      }
+      {% endif %}
       function show(id) {
         var c = info.cards[id];
         if (!c) id = '';
@@ -3436,13 +3625,14 @@
           });
           if (stand.length) { var g = add(card, 'button', 'vt-tab', 'Where I stand'); g.type = 'button'; g.addEventListener('click', function() { document.getElementById('stand-title').scrollIntoView(); }); }
         }
+        {% if wrap %}openWrap(c, id);{% endif %}
         drawStrips(c ? id : '');
         var name = c ? c.team : '';
         ['race-who', 'weekend-who'].forEach(function(s) { choose(s, id, name); });
         /* Face-Off: if you are already the second manager, swap rather than face yourself. */
         var A = document.getElementById('fo-a'), B = document.getElementById('fo-b');
         if (c && A && B && B.value === id) { B.value = A.value; }
-        if (c) ['progression-select', 'fo-a', 'yf-m', 'bench-select'].forEach(function(s) { choose(s, id, name); });
+        if (c) ['progression-select', 'fo-a', 'yf-m', 'bench-select', 'lu-who'].forEach(function(s) { choose(s, id, name); });
       }
       who.addEventListener('change', function() {
         try { if (who.value) localStorage.setItem('dossier-me', who.value); else localStorage.removeItem('dossier-me'); } catch (e) {}
@@ -3458,6 +3648,33 @@
     })();
   } catch(e) { console.warn('That\'s me error:', e); }
 
+
+  /* ===== Your habits, last season and this ===== */
+  try {
+    (function() {
+      var src = document.getElementById('lu-data'), box = document.getElementById('lu'), who = document.getElementById('lu-who');
+      if (!src || !box || !who) return;
+      var data = JSON.parse(src.textContent);
+      function el(p, tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; p.appendChild(e); return e; }
+      function draw() {
+        var m = data.managers.filter(function(x) { return String(x.id) === who.value; })[0];
+        box.textContent = '';
+        if (!m) return;
+        if (!m.was) el(box, 'p', 'stat-note', 'Not in the league last season, so only this season shows.');
+        data.habits.forEach(function(h, i) {
+          var row = el(box, 'div', 'lu-row'), top = el(row, 'div', 'lu-top');
+          el(top, 'strong', '', h[0]);
+          var money = h[1] === '\u00A3m', say = function(x) { return money ? '\u00A3' + x[1] + 'm' : x[1]; };
+          el(top, 'span', '', (m.was ? say(m.was[i]) + ' \u2192 ' : '') + say(m.now[i]) + (money ? '' : (h[1].charAt(0) === '%' ? '' : ' ') + h[1]));
+          var line = el(row, 'div', 'lu-line');
+          if (m.was) el(line, 'i', 'lu-dot was').style.left = m.was[i][0] + '%';
+          el(line, 'i', 'lu-dot').style.left = m.now[i][0] + '%';
+        });
+      }
+      who.addEventListener('change', draw);
+      draw();
+    })();
+  } catch(e) { console.warn('Habits error:', e); }
 
   /* ===== 1. Season Progression Table (dropdown-driven) ===== */
   try {
