@@ -1478,9 +1478,10 @@ def _me_cards(series, leaderboard, stand, chips_left, by_name: dict[str, dict], 
             "total": r["total_points"], "gap": (leaderboard[0]["total_points"] or 0) - (r["total_points"] or 0),
             "week": net[-1], "week_place": _ordinal(place), "lines": lines,
             "strip": "".join("🥇" if (k := weekly[x["event"]][eid]) == 1 else
-                             "🟦" if k <= round(third) else "🟨" if k <= round(2 * third) else "🟧"
+                             "🥄" if k == max(weekly[x["event"]].values()) else
+                             "🟩" if k <= round(third) else "🟨" if k <= round(2 * third) else "🟥"
                              for x in rows)}
-    return {"cards": cards, "blue": round(n / 3), "yellow": round(2 * n / 3), "n": n}
+    return {"cards": cards}
 
 
 _SMALL = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]

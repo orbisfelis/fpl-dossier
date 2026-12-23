@@ -644,6 +644,7 @@
   .me-card dt { padding-top: 2px; }
   .me-card dd { font-size: 13px; }
   .me-strip { font-size: 15px; letter-spacing: 1px; line-height: 1.5; overflow-wrap: anywhere; }
+  .me-key { font-size: 11px; color: var(--muted); margin-top: 4px; }
   .me-card .vt-tab { margin: 10px 6px 0 0; }
   tr.me > td { box-shadow: inset 0 0 0 200px rgba(214,51,108,0.13); }
   tr.me > td:first-child { box-shadow: inset 3px 0 0 var(--line-you), inset 0 0 0 200px rgba(214,51,108,0.13); }
@@ -3397,7 +3398,7 @@
       }
       function share(c, id) {
         var words = 'The Dossier, GW1\u2013{{ event }}\n' + c.team + '\n' + c.strip + '\n' +
-          '\uD83E\uDD47 won the week \uD83D\uDFE6 top ' + info.blue + ' \uD83D\uDFE8 ' + (info.blue + 1) + '\u2013' + info.yellow + ' \uD83D\uDFE7 ' + (info.yellow + 1) + '\u2013' + info.n;
+          '\uD83E\uDD47 best \uD83D\uDFE9 top third \uD83D\uDFE8 middle \uD83D\uDFE5 bottom \uD83E\uDD44 last';
         var link = /^http/.test(location.protocol) ? location.origin + location.pathname + '?me=' + id : '';
         return words + (link ? '\n' + link : '');
       }
@@ -3426,6 +3427,7 @@
           var dl = add(card, 'dl');
           c.lines.forEach(function(l) { add(dl, 'dt', '', l[0]); add(dl, 'dd', '', l[1]); });
           add(card, 'div', 'me-strip', c.strip);
+          add(card, 'div', 'me-key', 'One per gameweek: \uD83E\uDD47 best in the league, \uD83D\uDFE9 top third, \uD83D\uDFE8 middle, \uD83D\uDFE5 bottom, \uD83E\uDD44 last.');
           var b = add(card, 'button', 'vt-tab', 'Share my season'); b.type = 'button';
           b.addEventListener('click', function() {
             var t = share(c, id);
