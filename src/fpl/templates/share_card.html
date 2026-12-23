@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: linear-gradient(145deg, #1e2a38 0%, #0d1117 60%, #1e2a38 100%); color: #fff;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; padding: 56px 64px;
+    display: flex; flex-direction: column; justify-content: space-between; border-left: 16px solid #00ff87; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .brand { font-size: 50px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
+  .brand span { color: #00ff87; }
+  .gw { font-size: 38px; font-weight: 700; color: rgba(255,255,255,0.75); }
+  h1 { font-size: 108px; line-height: 1.04; font-weight: 900; letter-spacing: -1px; }
+  .stats { display: flex; gap: 72px; }
+  .stats b { display: block; font-size: 72px; line-height: 1.1; font-weight: 900; color: #00ff87; }
+  .stats span { font-size: 32px; color: rgba(255,255,255,0.75); }
+</style></head><body>
+  <div class="top"><div class="brand">THE <span>DOSSIER</span></div><div class="gw">Gameweek {{ event }}</div></div>
+  <h1>{{ share.headline }}</h1>
+  <div class="stats">
+    <div><b>{{ share.best }}</b><span>best score</span></div>
+    <div><b>{{ share.worst }}</b><span>worst score</span></div>
+    {% if share.avg is not none %}<div><b>{{ share.avg }}</b><span>our average{% if share.world %} (world {{ share.world }}){% endif %}</span></div>{% endif %}
+  </div>
+</body></html>

@@ -16,11 +16,13 @@ import shutil
 import sqlite3
 import statistics
 import subprocess
+import tempfile
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from itertools import groupby
 from pathlib import Path
 from textwrap import dedent
+from zoneinfo import ZoneInfo
 
 from .db import active_clause
 
@@ -141,6 +143,12 @@ def generate_report(db_path: Path, output: Path, league_id: int,
     output.parent.mkdir(parents=True, exist_ok=True)
 
     if fmt == "html":
+        share = data.get("share")
+        if share:
+            picture = output.with_name(f"GW{event}-card.png")
+            if _share_image(share, event, picture) or picture.exists():
+                share["image"] = f"{SITE_URL}{season}/{picture.name}"
+            share["url"] = f"{SITE_URL}{season}/GW{event}.html"
         _render_html(data, output)
     else:
         _render_markdown(data, output)
@@ -454,6 +462,12 @@ def _write_index(docs_dir: Path, manifest: dict) -> None:
     if not latest:
         return
     url = f"./{latest['season']}/GW{latest['gw']}.html"
+    # The front address is the one people share, and WhatsApp doesn't follow the redirect,
+    # so it carries the latest page's preview tags itself.
+    page = docs_dir / latest["season"] / f"GW{latest['gw']}.html"
+    head = page.read_text(encoding="utf-8").split("<style>")[0] if page.exists() else ""
+    tags = "".join(f"\n          {t}" for t in re.findall(
+        r'<meta (?:property="og:|name="(?:description|robots|twitter:))[^>]*>', head))
     (docs_dir / "index.html").write_text(dedent(f"""\
         <!doctype html>
         <html lang="en">
@@ -461,7 +475,7 @@ def _write_index(docs_dir: Path, manifest: dict) -> None:
           <meta charset="utf-8">
           <meta http-equiv="refresh" content="0; url={url}">
           <link rel="canonical" href="{url}">
-          <title>The Dossier</title>
+          <title>The Dossier</title>{tags}
         </head>
         <body>Redirecting to <a href="{url}">the latest Dossier</a>&hellip;</body>
         </html>
@@ -1147,6 +1161,384 @@ def _title_odds(totals: dict[int, int], played: int, remaining: int,
             out[e]["win"] += dens * n0
             out[e]["top3"] += dens * (n0 + n1 + n2)
     return out
+
+
+# Where the pages live. Link previews need absolute addresses.
+SITE_URL = os.environ.get("DOSSIER_URL", "https://orbisfelis.github.io/fpl-dossier/")
+# Each chip can be played once by this gameweek and once more after it.
+CHIP_HALF = 19
+CHIP_ORDER = ["wildcard", "freehit", "3xc", "bboost"]
+
+
+def _race(series: dict[int, list], leaderboard: list[dict], event: int) -> dict:
+    """Points behind the leader after every gameweek, in table order."""
+    totals = {eid: {r["event"]: r["total_points"] or 0 for r in rows}
+              for eid, rows in series.items()}
+    weeks = list(range(1, event + 1))
+    best = {w: max((t[w] for t in totals.values() if w in t), default=0) for w in weeks}
+    return {"weeks": weeks, "managers": [
+        {"id": r["entry_id"], "name": r["entry_name"], "manager": r["player_name"],
+         "gaps": [totals[r["entry_id"]][w] - best[w] if w in totals[r["entry_id"]] else None
+                  for w in weeks]}
+        for r in leaderboard if r["entry_id"] in totals]}
+
+
+def _multiverse(leaderboard: list[dict], tables: dict[str, list[dict]]) -> dict:
+    """League position under each alternative table, next to the real one. ``tables`` are
+    the finished, sorted tables, so a position here always matches the table it came from."""
+    pos = {key: {r["entry_id"]: i for i, r in enumerate(rows, 1)}
+           for key, rows in tables.items()}
+    rows = []
+    for r in leaderboard:
+        cells = []
+        for key in tables:
+            there = pos[key].get(r["entry_id"])
+            move = r["pos"] - there if there else 0
+            cells.append({"pos": there, "move": move,
+                          "shade": round(0.10 + 0.45 * min(abs(move), 15) / 15, 2) if move else 0})
+        rows.append({"entry_name": r["entry_name"], "player_name": r["player_name"],
+                     "pos": r["pos"], "cells": cells})
+    return {"rows": rows}
+
+
+def _chips_left(conn, leaderboard: list[dict], event: int, last: int) -> dict | None:
+    """Chips from the current half of the season that each manager has yet to play."""
+    first, end = (1, CHIP_HALF) if event < CHIP_HALF else (CHIP_HALF + 1, last)
+    if event >= end:
+        return None
+    used: dict[int, dict[str, int]] = defaultdict(dict)
+    for r in _rows(conn.execute(
+            "SELECT entry_id, chip, event FROM manager_chips WHERE event BETWEEN ? AND ?",
+            (first, event))):
+        used[r["entry_id"]][r["chip"]] = r["event"]
+    weeks = end - event
+    rows = [{"entry_name": r["entry_name"], "player_name": r["player_name"],
+             "used": [used[r["entry_id"]].get(c) for c in CHIP_ORDER],
+             "left": sum(c not in used[r["entry_id"]] for c in CHIP_ORDER)}
+            for r in leaderboard]
+    rows.sort(key=lambda r: -r["left"])     # stable, so level managers stay in table order
+    return {"rows": rows, "total": sum(r["left"] for r in rows), "weeks": weeks,
+            "from": max(event + 1, first), "to": end, "clear": sum(not r["left"] for r in rows),
+            "by_chip": [sum(r["used"][i] is None for r in rows) for i in range(4)],
+            # One chip a week: this many or more left means one every week from now on.
+            "flat_out": [r["entry_name"] for r in rows if r["left"] >= weeks],
+            "lead": weeks <= 5}
+
+
+# The Chop: a side cup. The lowest gameweek score after hits goes out every week.
+CHOP_SEASON, CHOP_FROM = "26-27", 17
+
+
+def _chop(series: dict[int, list], leaderboard: list[dict], event: int, last: int,
+          start: int = CHOP_FROM) -> dict | None:
+    """Who is still standing. Worked out from the scores every time, so there is no state to
+    lose. Level on points, whoever is lower in the main table that week goes."""
+    if event < start:
+        return None
+    rows = {(eid, r["event"]): r for eid, rs in series.items() for r in rs}
+    names = {r["entry_id"]: r for r in leaderboard}
+    alive, fallen, week = set(names), [], []
+    for ev in range(start, min(event, last) + 1):
+        if len(alive) < 2:
+            break
+        order = sorted((e for e in alive if (e, ev) in rows), key=lambda e: (
+            _net(rows[e, ev]), rows[e, ev]["total_points"] or 0, -(rows[e, ev]["overall_rank"] or 0)))
+        if len(order) < 2:
+            break
+        out, scores = order[0], [_net(rows[e, ev]) for e in order]
+        week = [{"entry_name": names[e]["entry_name"], "player_name": names[e]["player_name"],
+                 "score": sc, "out": e == out, "spare": sc - scores[0]}
+                for e, sc in zip(order, scores)]
+        fallen.append({"event": ev, "entry_name": names[out]["entry_name"],
+                       "player_name": names[out]["player_name"], "score": scores[0],
+                       "short": scores[1] - scores[0]})
+        alive.discard(out)
+    return {"week": week, "fallen": fallen[::-1], "standing": len(alive), "from": start,
+            "to": start + len(names) - 2, "chops_left": len(alive) - 1,
+            "winner": names[next(iter(alive))]["entry_name"] if len(alive) == 1 else None}
+
+
+def _net(r: dict) -> int:
+    return (r["points"] or 0) - (r["event_transfers_cost"] or 0)
+
+
+def _rank_of(values: dict[int, float], high: bool = True) -> dict[int, int]:
+    """1 = best, and equal values share a place."""
+    return {e: 1 + sum((w > v) if high else (w < v) for w in values.values())
+            for e, v in values.items()}
+
+
+def _live_points(conn, league_id: int, event: int) -> dict[int, list[dict]]:
+    """Every counting pick with its kick-off time, by gameweek. The saved line-ups already
+    have automatic substitutes and final bonus in them, so this is points by when the match
+    kicked off, not a replay of what the app showed at the time."""
+    out: dict[int, list[dict]] = defaultdict(list)
+    for r in _rows(conn.execute(f"""
+        SELECT mp.entry_id, mp.event, p.web_name, pg.kickoff_time AS ko,
+               pg.total_points * mp.multiplier AS pts
+        FROM manager_picks mp
+        JOIN player_gameweeks pg ON pg.element = mp.element AND pg.event = mp.event
+        JOIN players p ON p.id = mp.element
+        WHERE mp.multiplier > 0 AND mp.event <= ? AND mp.entry_id IN
+              (SELECT entry_id FROM managers WHERE league_id = ?{active_clause(conn)})
+    """, (event, league_id))):
+        out[r["event"]].append(r)
+    return out
+
+
+def _weekend(conn, league_id: int, series: dict[int, list], leaderboard: list[dict],
+             event: int) -> dict | None:
+    """The table after each kick-off slot this week, and time spent top all season."""
+    live = _live_points(conn, league_id, event)
+    slots_of: dict[int, list[str]] = defaultdict(list)
+    for r in _rows(conn.execute("""SELECT DISTINCT event, kickoff_time AS ko FROM player_gameweeks
+                                   WHERE event <= ? AND kickoff_time IS NOT NULL
+                                   ORDER BY event, ko""", (event,))):
+        slots_of[r["event"]].append(r["ko"])
+    ids = [r["entry_id"] for r in leaderboard]
+    names = {r["entry_id"]: r["entry_name"] for r in leaderboard}
+    by_ev = {(e, r["event"]): r for e in ids for r in series.get(e, [])}
+    top_slots: dict[int, int] = defaultdict(int)
+    total_slots, steps, gains = 0, [], []
+    for ev in range(1, event + 1):
+        run = {e: (by_ev[e, ev]["total_points"] or 0) - _net(by_ev[e, ev])
+               - (by_ev[e, ev]["event_transfers_cost"] or 0) for e in ids if (e, ev) in by_ev}
+        got: dict[str, dict] = defaultdict(lambda: defaultdict(int))
+        for r in live.get(ev, []):
+            got[r["ko"]][r["entry_id"], r["web_name"]] += r["pts"] or 0
+        if ev == event:
+            steps, gains = [dict(run)], [{}]
+        for ko in slots_of[ev]:
+            for (e, _), pts in got[ko].items():
+                if e in run:
+                    run[e] += pts
+            best = max(run.values(), default=0)
+            total_slots += 1
+            for e, v in run.items():
+                top_slots[e] += v == best
+            if ev == event:
+                steps.append(dict(run)); gains.append(got[ko])
+    laps = sorted(({"entry_name": names[e], "slots": n} for e, n in top_slots.items() if n),
+                  key=lambda r: -r["slots"])
+    if len(steps) < 3:
+        return {"slots": None, "laps": laps, "total_slots": total_slots}
+
+    london = ZoneInfo("Europe/London")
+    when = [datetime.fromisoformat(k.replace("Z", "+00:00")).astimezone(london)
+            for k in slots_of[event]]
+    labels = ["Start"] + [f"{w:%a}\n{w:%H:%M}" for w in when]
+    places = [_rank_of(st) for st in steps]
+    first = [max(st, key=lambda e: (st[e], -ids.index(e))) for st in steps]
+    for i in range(1, len(steps)):      # level at the top: whoever led keeps it
+        if steps[i][first[i - 1]] == steps[i][first[i]]:
+            first[i] = first[i - 1]
+    story = []
+    for i in range(1, len(steps)):
+        new, old = first[i], first[i - 1]
+        if new != old:
+            swing = defaultdict(int)
+            for (e, player), pts in gains[i].items():
+                swing[player] += pts if e == new else (-pts if e == old else 0)
+            player, by = max(swing.items(), key=lambda kv: kv[1], default=("", 0))
+            text = f"{names[new]} go top, past {names[old]}." + (
+                f" {player} made {by} points of the difference." if by > 0 else "")
+        else:
+            e = max(ids, key=lambda e: (places[i - 1].get(e, 0) - places[i].get(e, 0), steps[i].get(e, 0)))
+            up = places[i - 1].get(e, 0) - places[i].get(e, 0)
+            if up < 2:
+                continue
+            text = f"{names[e]} climb from {_ordinal(places[i - 1][e])} to {_ordinal(places[i][e])}."
+        story.append({"when": f"{when[i - 1]:%a %H:%M}", "text": text, "lead": new != old})
+    return {"slots": labels, "laps": laps, "total_slots": total_slots, "story": story,
+            "changes": sum(a != b for a, b in zip(first, first[1:])),
+            "managers": [{"id": e, "name": names[e], "manager": r["player_name"],
+                          "gaps": [st[e] - max(st.values()) for st in steps],
+                          "places": [pl[e] for pl in places]}
+                         for r in leaderboard if (e := r["entry_id"]) in steps[0]]}
+
+
+def _form_book(series: dict[int, list], leaderboard: list[dict], event: int) -> dict:
+    """One square per gameweek: score after hits against that week's league average."""
+    ids = [r["entry_id"] for r in leaderboard]
+    by_ev = {(e, r["event"]): _net(r) for e in ids for r in series.get(e, [])}
+    weeks = list(range(1, event + 1))
+    col = {w: [by_ev[e, w] for e in ids if (e, w) in by_ev] for w in weeks}
+    rows = []
+    for r in leaderboard:
+        cells = []
+        for w in weeks:
+            v = by_ev.get((r["entry_id"], w))
+            if v is None:
+                cells.append(None)
+                continue
+            diff = v - statistics.mean(col[w])
+            cells.append({"w": w, "pts": v, "diff": round(diff),
+                          "shade": round(0.08 + 0.72 * min(abs(diff), 30) / 30, 2), "up": diff >= 0,
+                          "mark": "best" if v == max(col[w]) else ("worst" if v == min(col[w]) else "")})
+        rows.append({"entry_name": r["entry_name"], "cells": cells,
+                     "best": sum(1 for c in cells if c and c["mark"] == "best"),
+                     "worst": sum(1 for c in cells if c and c["mark"] == "worst")})
+    return {"weeks": weeks, "rows": rows}
+
+
+def _stand(columns: list[tuple], leaderboard: list[dict]) -> list[dict]:
+    """Every manager's value and place for each statistic. ``columns`` holds
+    (label, how a boast puts it, {entry_id: value}, True if high is good / False if low is good / None if neither)."""
+    out = []
+    for label, boast, values, high in columns:
+        values = {r["entry_id"]: values[r["entry_id"]] for r in leaderboard
+                  if values.get(r["entry_id"]) is not None}
+        if len(values) < 3 or len(set(values.values())) < 2:
+            continue
+        out.append({"label": label, "boast": boast, "high": high, "values": values,
+                    "mid": statistics.median(values.values()),
+                    "rank": _rank_of(values, high is not False)})
+    return out
+
+
+def _run(flags: list[bool]) -> int:
+    """How many in a row, counting back from the latest."""
+    n = 0
+    for f in reversed(flags):
+        if not f:
+            break
+        n += 1
+    return n
+
+
+def _me_cards(series, leaderboard, stand, chips_left, by_name: dict[str, dict], blanks) -> dict:
+    """Five lines for each manager: good news first, then the rival, then the tease. All of it
+    is public FPL data. ``by_name`` maps a table's name to {entry_name: row}."""
+    n, cards = len(leaderboard), {}
+    weekly = {w: _rank_of({e: _net(r) for e, rs in series.items() for r in rs if r["event"] == w})
+              for w in {r["event"] for rs in series.values() for r in rs}}
+    avg = {w: statistics.mean(_net(r) for rs in series.values() for r in rs if r["event"] == w)
+           for w in weekly}
+    chip_names = ["Wildcard", "Free Hit", "Triple Captain", "Bench Boost"]
+    left = {r["entry_name"]: [c for c, u in zip(chip_names, r["used"]) if u is None]
+            for r in (chips_left or {}).get("rows", [])}
+    s_ = lambda k: "" if k == 1 else "s"
+    for i, r in enumerate(leaderboard):
+        eid, team, rows = r["entry_id"], r["entry_name"], series[r["entry_id"]]
+        if not rows:
+            continue
+        lines, net = [], [_net(x) for x in rows]
+        place = weekly[rows[-1]["event"]][eid]
+        # good news
+        best = min((x for x in stand[1:] if x["high"] is not None and eid in x["rank"]),
+                   key=lambda x: x["rank"][eid], default=None)
+        if best:
+            lines.append(["Best at", f"{best['boast']}, {_ordinal(best['rank'][eid])} of {n}"])
+        ranks = [x["overall_rank"] for x in rows]
+        green = _run([bool(a and b and b < a) for a, b in zip(ranks, ranks[1:])])
+        above = _run([v > avg[x["event"]] for v, x in zip(net, rows)])
+        did = by_name["donothing"].get(team, {}).get("diff")
+        if place == 1:
+            lines.append(["Going well", "top score of the week"])
+        elif len(net) > 3 and net[-1] == max(net) and net.count(net[-1]) == 1:
+            lines.append(["Going well", f"{net[-1]} is your best score of the season"])
+        elif green >= 3:
+            lines.append(["Going well", f"{green} green arrows in a row"])
+        elif above >= 3:
+            lines.append(["Going well", f"above the league average {above} weeks running"])
+        elif did and did > 0:
+            lines.append(["Going well", f"{did} points better than leaving your GW1 team alone"])
+        # rival
+        if i:
+            up = leaderboard[i - 1]
+            gap = (up["total_points"] or 0) - (r["total_points"] or 0)
+            lines.append(["In your sights", f"{up['entry_name']}, " + (f"{gap} point{s_(gap)} ahead" if gap else "level with you")])
+        elif n > 1:
+            dn = leaderboard[1]
+            gap = (r["total_points"] or 0) - (dn["total_points"] or 0)
+            lines.append(["On your heels", f"{dn['entry_name']}, " + (f"{gap} point{s_(gap)} behind" if gap else "level with you")])
+        # tease: decisions only, strongest first
+        bench = [x["points_on_bench"] or 0 for x in rows]
+        b, bl = _run([v >= 10 for v in bench]), _run(blanks.get(eid, []))
+        kept, hits = by_name["kept"].get(team), r["season_hits"] or 0
+        waste = by_name["perfect"].get(team, {}).get("waste") or 0
+        if b >= 3:
+            tease = f"10 or more on the bench {b} weeks running, {sum(bench[-b:])} points in all"
+        elif bl >= 2:
+            tease = f"{bl} captain blanks in a row"
+        elif did is not None and did < 0:
+            tease = f"your GW1 team, left alone, would have {-did} more points"
+        elif kept and (kept["value"] or 0) >= 50:
+            tease = f"{kept['pick']} has scored {kept['value']} since you let him go in GW{kept['sold_gw']}"
+        elif hits >= 12:
+            tease = f"{hits} points spent on hits"
+        else:
+            tease = f"{waste} points lost to line-ups, captains and hits"
+        lines.append(["Best not mentioned", tease])
+        if left.get(team):
+            lines.append(["Still to play", ", ".join(left[team])])
+        third = n / 3
+        cards[eid] = {
+            "team": team, "manager": r["player_name"], "pos": _ordinal(r["pos"]),
+            "total": r["total_points"], "gap": (leaderboard[0]["total_points"] or 0) - (r["total_points"] or 0),
+            "week": net[-1], "week_place": _ordinal(place), "lines": lines,
+            "strip": "".join("🥇" if (k := weekly[x["event"]][eid]) == 1 else
+                             "🟦" if k <= round(third) else "🟨" if k <= round(2 * third) else "🟧"
+                             for x in rows)}
+    return {"cards": cards, "blue": round(n / 3), "yellow": round(2 * n / 3), "n": n}
+
+
+_SMALL = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def _share_text(leaderboard: list[dict], race: dict, event: int, last: int,
+                gw_avg, fpl_avg) -> dict | None:
+    """Headline for the WhatsApp preview. No names: a preview travels further than the page."""
+    if len(leaderboard) < 2:
+        return None
+    word = lambda n: _SMALL[n] if n < len(_SMALL) else str(n)
+    pts = lambda n: f"{word(n)} point{'' if n == 1 else 's'}"
+    lead = (leaderboard[0]["total_points"] or 0) - (leaderboard[1]["total_points"] or 0)
+    before = None
+    if event > 1:
+        was = sorted((m["gaps"][-2] for m in race["managers"] if m["gaps"][-2] is not None),
+                     reverse=True)
+        before = -was[1] if len(was) > 1 else None
+    if event >= last:
+        headline = f"Season over: won by {pts(lead)}" if lead else "Season over: level at the top"
+    elif lead == 0:
+        headline = "Level at the top"
+    elif (leaderboard[0]["movement"] or 0) > 0:
+        headline = f"New leader, {pts(lead)} clear"
+    elif before is None or before == lead:
+        headline = f"{pts(lead).capitalize()} in it at the top"
+    else:
+        headline = f"The lead {'grows' if lead > before else 'is cut'} to {pts(lead)}"
+    week = [r["points"] or 0 for r in leaderboard]
+    return {"headline": headline, "best": max(week), "worst": min(week),
+            "avg": round(gw_avg, 1) if gw_avg is not None else None, "world": fpl_avg,
+            "description": f"{headline}. Best score {max(week)}, worst {min(week)}"
+                           + (f", league average {gw_avg:.1f}." if gw_avg is not None else ".")}
+
+
+def _share_image(share: dict, event: int, output: Path) -> bool:
+    """Draw the preview picture with the installed Firefox. False if it can't be drawn, in
+    which case the page simply goes out without one."""
+    firefox = shutil.which("firefox") or "/Applications/Firefox.app/Contents/MacOS/firefox"
+    if not Path(firefox).exists():
+        log.warning("Firefox not found, so no link-preview picture")
+        return False
+    from jinja2 import Environment, FileSystemLoader
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        card, shot = Path(tmp) / "card.html", Path(tmp) / "card.png"
+        card.write_text(env.get_template("share_card.html").render(share=share, event=event),
+                        encoding="utf-8")
+        (Path(tmp) / "profile").mkdir()
+        try:
+            subprocess.run([firefox, "--headless", "--no-remote", "--profile", f"{tmp}/profile",
+                            "--window-size=1200,630", "--screenshot", str(shot), card.as_uri()],
+                           capture_output=True, timeout=60, check=True)
+            shutil.copy(shot, output)
+        except (subprocess.SubprocessError, OSError) as e:
+            log.warning("Link-preview picture not drawn: %s", e)
+            return False
+    return True
 
 
 def _field_rows(mine: dict[int, float], avg: dict[int, float], hit_gap: float,
@@ -2352,7 +2744,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
     """, (league_id, event))):
         n = _name(r["entry_id"])
         captaincy_standings.append({
-            "entry_name": n[0], "player_name": n[1],
+            "entry_id": r["entry_id"], "entry_name": n[0], "player_name": n[1],
             "total": r["total"] or 0, "avg": round(r["avg"] or 0, 1),
             "hauls": r["hauls"] or 0, "blanks": r["blanks"] or 0,
             "picks": r["picks"] or 0,
@@ -2715,7 +3107,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         eid = r["entry_id"]
         n = _name(eid)
         dn = r["pts"] or 0
-        donothing.append({"entry_name": n[0], "player_name": n[1], "donothing": dn,
+        donothing.append({"entry_id": eid, "entry_name": n[0], "player_name": n[1], "donothing": dn,
                           "actual": actual_total.get(eid, 0),
                           "diff": actual_total.get(eid, 0) - dn})
     donothing.sort(key=lambda r: r["donothing"], reverse=True)
@@ -2915,7 +3307,7 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
         sel = sel_err_total.get(eid, 0)
         waste = sel + cap + hits
         perfect_you.append({
-            "entry_name": n[0], "player_name": n[1],
+            "entry_id": eid, "entry_name": n[0], "player_name": n[1],
             "actual": actual, "sel": sel, "cap": cap, "hits": hits,
             "perfect": actual + waste, "waste": waste,
             "real_pos": real_pos.get(eid),
@@ -3521,7 +3913,52 @@ def _collect_data(conn: sqlite3.Connection, league_id: int, event: int,
                 "biggest_decliners": sorted(rows, key=lambda r: r["delta"])[:3],
             }
 
+    race = _race(series, leaderboard, event)
+    race_ids = [r["entry_id"] for r in leaderboard]
+    weekend = _weekend(conn, league_id, series, leaderboard, event)
+    ids_by_team = {r["entry_name"]: r["entry_id"] for r in leaderboard}
+
+    def column(rows, field):
+        return {r.get("entry_id") or ids_by_team.get(r["entry_name"]): r[field] for r in rows}
+
+    stand = _stand([
+        ("Total points", "points", column(leaderboard, "total_points"), True),
+        ("Captain points", "captain points", column(leaderboard, "season_captain_pts"), True),
+        ("Expected points", "expected points", column(xpts_leaderboard, "total_xpts"), True),
+        ("Transfers, net of hits", "transfers", column(transfer_lab, "net"), True),
+        ("Beating your GW1 team", "improving on your GW1 team", column(donothing, "diff"), True),
+        ("Defensive contribution", "defensive points", column(park_bus_table, "value"), True),
+        ("Points left on the table", "not wasting points", column(perfect_you, "waste"), False),
+        ("Steady weekly scores", "steady scoring", column(consistency, "std"), False),
+        ("Last-minute transfers, %", "", column(transfer_lab, "last_minute_pct"), None),
+    ], leaderboard) if event >= 4 else []
+    blanks: dict[int, list[bool]] = defaultdict(list)
+    for r in _rows(conn.execute("""
+            SELECT cp.entry_id, cp.captain_raw_points AS pts FROM v_captain_points cp
+            JOIN managers m ON m.entry_id = cp.entry_id
+            WHERE m.league_id = ? AND cp.event <= ? ORDER BY cp.event""", (league_id, event))):
+        blanks[r["entry_id"]].append((r["pts"] or 0) <= 3)
+    multiverse = _multiverse(leaderboard, {
+        "xpts": xpts_leaderboard, "captain": captaincy_standings,
+        "nothing": donothing, "perfect": perfect_you})
+    chips_left = _chips_left(conn, leaderboard, event, season_gws)
+
+    active = {e: series[e] for e in race_ids if series.get(e)}
+    me = _me_cards(active, leaderboard, stand, chips_left, {
+        "donothing": {r["entry_name"]: r for r in donothing},
+        "perfect": {r["entry_name"]: r for r in perfect_you},
+        "kept": {r["entry_name"]: r for r in should_kept}}, blanks)
+
     return {
+        "me": me,
+        "stand": stand,
+        "weekend": weekend,
+        "form_book": _form_book(active, leaderboard, event),
+        "chop": _chop(active, leaderboard, event, season_gws) if season == CHOP_SEASON else None,
+        "race": race,
+        "multiverse": multiverse,
+        "chips_left": chips_left,
+        "share": _share_text(leaderboard, race, event, season_gws, gw_avg, fpl_avg),
         "last_season": last_season,
         "benchmark": _benchmark_block(prev_db, league_id, season or "",
                                       event, leaderboard),
