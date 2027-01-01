@@ -460,9 +460,10 @@ def _dispatch(args, parser) -> int:
             h = m["holdout"]
             print(f"trained on {m['rows']} rows ({m['current_season_rows']} this season)"
                   f" x {m['features']} features")
-            print(f"  matches from {h['from']}, held out: MAE {h['mae_raw']:.3f} raw,"
-                  f" {h['mae_calibrated']:.3f} calibrated")
-            print(f"  wrote {model_path.with_suffix('.meta.json')} and the stage models")
+            alone = ", ".join(f"{m} {e:.3f}" for m, e in h["mae_members"].items())
+            print(f"  matches from {h['from']}, held out: MAE {h['mae']:.3f} averaged"
+                  f" (alone: {alone})")
+            print(f"  wrote {model_path.with_suffix('.meta.json')} and the member models")
             return 0
 
         if args.command == "backtest":

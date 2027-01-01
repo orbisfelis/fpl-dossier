@@ -164,6 +164,10 @@ async def run_scrape(
         store.upsert_teams(bootstrap["teams"])
         store.upsert_players(bootstrap["elements"])
         store.upsert_gameweeks(bootstrap["events"])
+        next_event = next((e["id"] for e in bootstrap["events"] if e.get("is_next")), None)
+        store.record_set_pieces(bootstrap["elements"], next_event)
+        store.record_flags(bootstrap["elements"], next_event,
+                           season=min(e["deadline_time"] for e in bootstrap["events"])[:4])
         store.upsert_fixtures(fixtures)
         store.commit()
 
