@@ -9,6 +9,10 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
+
+# bootstrap-static set-piece fields, as stored on `players`
+SET_PIECE_COLUMNS = ("penalties_order", "corners_order", "direct_freekicks_order")
+
 SCHEMA = """
 -- ---------------------------------------------------------------------------
 -- Reference data (refreshed on every scrape)
@@ -35,7 +39,36 @@ CREATE TABLE IF NOT EXISTS players (
     status                  TEXT,
     chance_of_playing_next  INTEGER,                    -- FPL's %, NULL when unflagged
     ep_next                 REAL,                       -- FPL's expected points, next GW
-    code                    INTEGER                     -- stable across seasons (unlike id)
+    code                    INTEGER,                    -- stable across seasons (unlike id)
+    -- FPL's set-piece taker order: 1 = first choice, NULL = not listed
+    penalties_order         INTEGER,
+    corners_order           INTEGER,                    -- corners and indirect free kicks
+    direct_freekicks_order  INTEGER
+);
+
+-- The set-piece order as it stood before each deadline. `players` holds only
+-- today's order, which must not be shown to the model for past gameweeks.
+CREATE TABLE IF NOT EXISTS set_piece_history (
+    event                   INTEGER NOT NULL,
+    element                 INTEGER NOT NULL,
+    penalties_order         INTEGER,
+    corners_order           INTEGER,
+    direct_freekicks_order  INTEGER,
+    PRIMARY KEY (event, element)
+);
+
+-- FPL's injury flags as they stood before each deadline. The model learns from
+-- them, so it needs last season's too; those live here, labelled by season,
+-- because a finished season's own DB is sealed.
+CREATE TABLE IF NOT EXISTS flag_history (
+    season                  TEXT    NOT NULL,           -- starting year, e.g. 2026
+    event                   INTEGER NOT NULL,
+    element                 INTEGER NOT NULL,           -- that season's player id
+    status                  TEXT,
+    chance_of_playing       INTEGER,
+    news                    TEXT,
+    news_added              TEXT,
+    PRIMARY KEY (season, event, element)
 );
 
 CREATE TABLE IF NOT EXISTS gameweeks (
@@ -241,6 +274,9 @@ class Store:
         if "chance_of_playing_next" not in players:
             self.conn.execute(
                 "ALTER TABLE players ADD COLUMN chance_of_playing_next INTEGER")
+        for col in SET_PIECE_COLUMNS:
+            if col not in players:
+                self.conn.execute(f"ALTER TABLE players ADD COLUMN {col} INTEGER")
         past = {r[1] for r in self.conn.execute(
             "PRAGMA table_info(manager_past_seasons)")}
         if past and "rank_percentage" not in past:
@@ -266,8 +302,9 @@ class Store:
             """INSERT OR REPLACE INTO players
                 (id, web_name, first_name, second_name, team_id, element_type,
                  now_cost, selected_by_percent, total_points, form, status, ep_next,
-                 code, chance_of_playing_next)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                 code, chance_of_playing_next,
+                 penalties_order, corners_order, direct_freekicks_order)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             [(p["id"], p["web_name"], p.get("first_name"), p.get("second_name"),
               p["team"], p["element_type"], p["now_cost"],
               _to_float(p.get("selected_by_percent")),
@@ -276,8 +313,35 @@ class Store:
               p.get("status"),
               _to_float(p.get("ep_next")),
               p.get("code"),
-              p.get("chance_of_playing_next_round")) for p in players],
+              p.get("chance_of_playing_next_round"),
+              p.get("penalties_order"),
+              p.get("corners_and_indirect_freekicks_order"),
+              p.get("direct_freekicks_order")) for p in players],
         )
+
+    def record_set_pieces(self, players: Iterable[dict], event: int | None) -> None:
+        """Keep the set-piece order for the coming gameweek.
+
+        Each scrape overwrites the last until the deadline passes and `event`
+        moves on, so what stays is the latest order known beforehand.
+        """
+        if event is None:
+            return
+        self.conn.executemany(
+            "INSERT OR REPLACE INTO set_piece_history VALUES (?,?,?,?,?)",
+            [(event, p["id"], p.get("penalties_order"),
+              p.get("corners_and_indirect_freekicks_order"),
+              p.get("direct_freekicks_order")) for p in players])
+
+    def record_flags(self, players: Iterable[dict], event: int | None, season: str) -> None:
+        """Keep the injury flags for the coming gameweek; see `record_set_pieces`."""
+        if event is None:
+            return
+        self.conn.executemany(
+            "INSERT OR REPLACE INTO flag_history VALUES (?,?,?,?,?,?,?)",
+            [(season, event, p["id"], p.get("status"),
+              p.get("chance_of_playing_next_round"), p.get("news") or None,
+              p.get("news_added")) for p in players])
 
     def upsert_gameweeks(self, events: Iterable[dict]) -> None:
         self.conn.executemany(
